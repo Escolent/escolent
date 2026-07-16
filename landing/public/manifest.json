@@ -1,0 +1,17 @@
+{
+  "name": "Escolent — The AI-native School OS",
+  "short_name": "Escolent",
+  "description": "One system for student records, AI-drafted reports, attendance, fees, lessons and the parent app.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#f8f9fb",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/Escolent_Favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

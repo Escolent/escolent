@@ -1,2 +1,5 @@
 node_modules
 .env
+torenone-reference/
+.DS_Store
+.claude/worktrees/

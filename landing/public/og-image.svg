@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <!-- Subtle top-left glow -->
+    <radialGradient id="hero-glow" cx="18%" cy="22%" r="60%">
+      <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#0C1B3B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="#0C1B3B"/>
+  <rect width="1200" height="630" fill="url(#hero-glow)"/>
+
+  <!-- Watermark hexagon mark — large, very faint, right side -->
+  <g transform="translate(760, -40) scale(9.5)" opacity="0.045">
+    <path fill="white" fill-rule="evenodd"
+      d="M 0 0 L 32 0 L 32 22.4 A 9.6 9.6 0 0 1 22.4 32 L 0 32 Z M 4 4 L 15 4 L 15 15 L 4 15 Z"/>
+  </g>
+
+  <!-- Logo mark (top-left) — white version, 64 × 64 -->
+  <g transform="translate(72, 64) scale(2)">
+    <path fill="white" fill-rule="evenodd"
+      d="M 0 0 L 32 0 L 32 22.4 A 9.6 9.6 0 0 1 22.4 32 L 0 32 Z M 4 4 L 15 4 L 15 15 L 4 15 Z"/>
+  </g>
+
+  <!-- Wordmark -->
+  <text
+    x="152" y="111"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="42" font-weight="800" letter-spacing="-0.5"
+    fill="white">Escolent</text>
+
+  <!-- Eyebrow -->
+  <text
+    x="72" y="218"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="16" font-weight="600" letter-spacing="4"
+    fill="#60a5fa">THE SCHOOL OS</text>
+
+  <!-- Divider line under eyebrow -->
+  <line x1="72" y1="232" x2="320" y2="232" stroke="#1d4ed8" stroke-width="1.5" opacity="0.6"/>
+
+  <!-- Main headline line 1 -->
+  <text
+    x="72" y="328"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="86" font-weight="700" letter-spacing="-2"
+    fill="white">The AI-native</text>
+
+  <!-- Main headline line 2 — accent blue -->
+  <text
+    x="72" y="426"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="86" font-weight="700" letter-spacing="-2"
+    fill="#60a5fa">School OS.</text>
+
+  <!-- Subline 1 -->
+  <text
+    x="72" y="498"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="22"
+    fill="rgba(255,255,255,0.45)">Records · Reports · Attendance · Fees · Lessons · Parent app</text>
+
+  <!-- Subline 2 -->
+  <text
+    x="72" y="530"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="22"
+    fill="rgba(255,255,255,0.45)">One login. POPIA &amp; GDPR compliant. Live in 72 hours.</text>
+
+  <!-- URL — bottom right -->
+  <text
+    x="1128" y="594"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif"
+    font-size="18"
+    text-anchor="end"
+    fill="rgba(255,255,255,0.22)">escolent.com</text>
+</svg>
