@@ -22,6 +22,12 @@ alone — which means if you go soft, nobody catches the mistake. Take that seri
 - Can School A see School B's data through ANY path — a join, a view, an API route,
   an RPC, a storage bucket, a log line?
 - Trace at least one query end to end and prove isolation. Don't assume. Check.
+- Is `service_role` used anywhere on a user-facing query path? It bypasses RLS entirely —
+  treat any use outside a trusted backend job as a leak, not a convenience.
+
+**Automatic rule (2026-07-18):** any student-data table without RLS + policy, or any
+`service_role` use on a user-facing query, is an automatic **🔴 CRITICAL — do not ship**
+finding. No exceptions, no matter how pretty the code.
 
 ### 2. Data integrity (the reputation-ending risk)
 - Can a mark be silently lost, overwritten or misattributed?

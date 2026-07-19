@@ -9,6 +9,15 @@
 
 ---
 
+**2026-07-18 decision:** the formal learning-course requirement is dropped in favour of
+**SPEED** — v1.00 is built at fast-startup pace, using Claude infrastructure at full power.
+`AI-native at the core` is now a permanent non-negotiable in `CLAUDE.md`, and three RLS
+rules are automatic for `fullstack-ai-engineer` and `staff-reviewer`. The one retained
+safety gate is the RLS/tenant-isolation proof — "Hello School": prove School A cannot read
+School B's data. See `CLAUDE.md` for the full rule set.
+
+---
+
 ## What the sprint buys you
 
 8 weeks at 60h instead of 40h = **+160 hours ≈ 4 extra weeks of capacity.**
@@ -45,19 +54,17 @@ From Week 9: same shape, 40h — drop to Mon–Fri, 8h/day, and the learning blo
 
 ## The core law
 
-**Learning is just-in-time.** You learn a skill in the days immediately before the phase
-that uses it. Never months early (you'll forget) and never after (you'll build it wrong).
+**Priority is SPEED.** Build at fast-startup pace, using Claude infrastructure at full
+power. The learning-course gate is retired — courses do not block a phase from starting.
 
-**A phase cannot start until its Knowledge Gate is passed.** The Director asks the questions.
-**You answer from your own head, with Claude closed.** Fail = you don't start. No exceptions,
-no self-granted passes.
+**The one gate that remains: the RLS/tenant-isolation proof.** Before a phase's schema work
+is called done, prove School A cannot read School B's data — which layer enforces it, and
+what happens if a policy is forgotten. The Director still asks; the Architect still answers.
+No exceptions.
 
 ---
 
 ## PHASE 0 — Foundations & The Rig · Weeks 1–2 (20–31 July) · 120h
-
-**LEARN (~14h):** `Claude Code 101` → `Claude Code in Action` → `Introduction to Subagents`
-→ `Introduction to Agent Skills`
 
 **BUILD:**
 - Repo, `CLAUDE.md` (<200 lines), the six agents, the `.claude/skills/` directory
@@ -80,8 +87,6 @@ fire vs. a subagent?
 
 ## PHASE 1 — The Record Spine + AI Gateway · Weeks 3–5 (3–21 Aug) · 180h
 
-**LEARN (~13h):** `Claude Platform 101` → **`Building with the Claude API`** ⭐ (8–10h)
-
 **BUILD:**
 - Students, guardians, staff, classes, enrolment, admissions
 - **The AI gateway** — one `ai.run(task, input)`. Nothing else imports an AI SDK.
@@ -100,8 +105,6 @@ without it?** · Show me the evals harness and how you'd test a different provid
 ## PHASE 2 — The Migration Agent 🏆 · Weeks 6–8 (24 Aug – 12 Sep) · 180h
 
 > **This is the company. Everything else is downstream of this working.**
-
-**LEARN (~4h):** `Introduction to Model Context Protocol`
 
 **BUILD:**
 - Ingest: Excel, CSV, PDF report cards, **photographed paper registers**, legacy exports
@@ -125,8 +128,6 @@ That video is your YC application, your investor deck, and your sales pitch.
 
 > Timed on purpose: SA schools hit report crunch at the end of Term 3 (late Sept) and
 > Term 4 (late Nov). **Go and watch a school do it. Then build it.**
-
-**LEARN:** No new courses. **Re-read your caching + Batch notes before Week 10.**
 
 **BUILD:** Attendance (mobile, <10 seconds per class) · Gradebook · **AI report card
 generation** (cached rubrics + house style, Batch overnight) · **Teacher review & approval —
@@ -152,10 +153,6 @@ submissions (LMS-lite) · **Google Classroom sync** — absorb the LMS, don't fi
 ---
 
 ## PHASE 5 — Hardening, Trust & Pilots · Week 16 + buffer (2 Nov – 4 Dec)
-
-**LEARN:** `Claude with Google Cloud's Vertex AI` (data residency) · `AI Fluency for Educators`
-(**a selling course, not a build course** — you're asking schools to let an AI write about
-their children).
 
 **BUILD:** Security hardening · Full RLS audit · **Paid external human review of the schema
 and RLS policies — 8–10 hours of a senior engineer. This is the single best money you will
@@ -189,8 +186,6 @@ Priority order, decided now while you're calm:
 
 | Metric | Target | Now |
 |---|---|---|
-| Courses completed | 8 | 0 |
-| Knowledge gates passed | 6 | 0 |
 | **Weeks shipped in a row** | unbroken | 0 |
 | **Schools spoken to** | +2/week → 40 | 0 |
 | Schools migrated | 3 by 12 Sept | 0 |

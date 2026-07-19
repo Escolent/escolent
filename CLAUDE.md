@@ -54,6 +54,9 @@ remove drudgery, or protect the record, it does not belong in v1.
 5. **Data is never lost.** Migrations are reversible. Deletes are soft. Backups are tested,
    not assumed.
 6. **We never train on customer data.** Say it loudly; it's a sales advantage.
+7. **AI-native at the core.** Escolent is 100% AI-native. Every feature is reasoned from
+   "how does AI make this *fundamentally different?*" — never a CRUD screen with AI bolted
+   on. If a feature would look the same without AI, it is not designed yet.
 
 ## Technical spine
 
@@ -109,6 +112,13 @@ the current phase. Every decision worth remembering goes in `docs/DECISIONS.md`.
 We build on **Claude Max 5x ($100/month)**. Sonnet is the default; `staff-reviewer` is the
 only Opus agent and runs weekly, not per task. Read `COST-DISCIPLINE.md` before changing any
 `model:` line. Do not convene the full team for small work.
+
+## Speed priority (2026-07-18)
+The formal Anthropic-course learning requirement is **dropped**. Priority is **SPEED** —
+build v1.00 at fast-startup pace, using Claude infrastructure at full power. The only
+discipline retained from the learning track is the RLS / tenant-isolation safety gate
+(non-negotiable #1) — every phase still proves School A cannot read School B before it
+ships. See `PROGRAM.md` for the updated program.
 
 ## Where everything lives
 See `docs/INDEX.md`.

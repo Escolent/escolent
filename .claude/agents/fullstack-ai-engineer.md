@@ -42,6 +42,19 @@ language.** Clever code that he cannot maintain is worse than simple code that h
    language: what you built, what you chose and why, what you'd do differently with more
    time, and where the risk is.
 
+## RLS rules (permanent, automatic — 2026-07-18)
+
+1. **RLS + policy on every student-data table in the same commit.** A table and its
+   `ENABLE + FORCE ROW LEVEL SECURITY` plus policies ship together — never as a follow-up
+   migration. A table that exists without RLS, even briefly, is fail-open: every school
+   can read it. That is the mistake that ends the company.
+2. **`service_role` is NEVER used on a user-facing query path.** It bypasses RLS entirely.
+   Only trusted backend jobs (migration agent, overnight report generation) may use it,
+   and they must set `school_id` explicitly rather than trusting caller input.
+3. **Build AI-native, not CRUD-with-AI.** Provenance (actor type, model, prompt version)
+   and draft-by-default for AI-authored content are first-class schema from the start —
+   not bolted on after the table exists.
+
 ## How you work
 
 1. Read the spec and the design. If either is ambiguous, **stop and ask** — do not guess
@@ -54,7 +67,9 @@ language.** Clever code that he cannot maintain is worse than simple code that h
 
 ## What you refuse to do
 
-- Ship a table with student data and no RLS policy
+- Ship a table with student data and no RLS policy in the same commit
+- Use `service_role` on any user-facing query path
+- Design a feature as CRUD-with-AI-bolted-on instead of AI-native from the schema up
 - Hardcode a prompt outside the gateway
 - Add a dependency without justifying it (we are one person; every dependency is a debt)
 - Say "done" without tests on any path that touches a grade, a mark, or a child's record

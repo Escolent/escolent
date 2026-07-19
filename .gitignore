@@ -3,3 +3,4 @@ node_modules
 torenone-reference/
 .DS_Store
 .claude/worktrees/
+.venv-rls-test/
