@@ -7,3 +7,5 @@ torenone-reference/
 .venv-synthetic-data/
 __pycache__/
 *.pyc
+supabase/.temp/
+supabase/.branches/
