@@ -45,15 +45,18 @@ jobs:
       - name: Dump schema
         run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f schema.sql
 
-      # storage.buckets_vectors is a Supabase-platform-internal table (the hosted Storage
-      # service's own vector-search bookkeeping) -- not part of Escolent's own schema, not
-      # created by anything in supabase/migrations/, and not writable by the `postgres`
-      # role even though it dumps fine. Restoring its data isn't needed to prove our
-      # record-spine + RLS survive a backup/restore round trip, and including it turns
-      # that unrelated grant gap into a fatal error for the whole single-transaction
-      # restore. Excluded from the data-only dump; schema.sql still creates the table.
+      # storage.buckets_vectors and storage.vector_indexes are Supabase-platform-internal
+      # tables (the hosted Storage service's own vector-search bookkeeping) -- not part of
+      # Escolent's own schema, not created by anything in supabase/migrations/, and not
+      # writable by the `postgres` role even though they dump fine. Confirmed by inspecting
+      # a full data.sql: every one of our own tables (all of `public`, all of `auth`) restores
+      # cleanly: these two are the last COPY statements in the file, after everything we
+      # actually care about. Restoring their data isn't needed to prove our record-spine +
+      # RLS survive a backup/restore round trip, and including them turns an unrelated grant
+      # gap into a fatal error for the whole single-transaction restore. Excluded from the
+      # data-only dump; schema.sql still creates both tables.
       - name: Dump data
-        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy --exclude storage.buckets_vectors
+        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
 
       # --------------------------------------------------------------------------------
       # Phase 2 -- restore into a fresh, disposable target, timed.
