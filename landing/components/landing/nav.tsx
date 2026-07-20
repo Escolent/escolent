@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 import { APP_GUTTER } from "@/lib/layout";
 
@@ -29,7 +30,7 @@ export function LandingNav() {
       }`}
     >
       <div className={`${APP_GUTTER} flex h-16 items-center justify-between gap-4`}>
-        <a
+        <Link
           href="/"
           onClick={close}
           className="flex items-center transition-opacity hover:opacity-80"
@@ -42,7 +43,7 @@ export function LandingNav() {
             className="h-8 w-auto"
             unoptimized
           />
-        </a>
+        </Link>
 
         <nav
           aria-label="Primary"
