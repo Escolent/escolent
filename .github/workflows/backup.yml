@@ -45,8 +45,15 @@ jobs:
       - name: Dump schema
         run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f schema.sql
 
+      # storage.buckets_vectors is a Supabase-platform-internal table (the hosted Storage
+      # service's own vector-search bookkeeping) -- not part of Escolent's own schema, not
+      # created by anything in supabase/migrations/, and not writable by the `postgres`
+      # role even though it dumps fine. Restoring its data isn't needed to prove our
+      # record-spine + RLS survive a backup/restore round trip, and including it turns
+      # that unrelated grant gap into a fatal error for the whole single-transaction
+      # restore. Excluded from the data-only dump; schema.sql still creates the table.
       - name: Dump data
-        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy
+        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy --exclude storage.buckets_vectors
 
       # --------------------------------------------------------------------------------
       # Phase 2 -- restore into a fresh, disposable target, timed.
