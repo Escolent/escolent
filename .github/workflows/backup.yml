@@ -104,6 +104,28 @@ jobs:
         run: mv supabase/migrations.disabled-for-restore-drill supabase/migrations
 
       # --------------------------------------------------------------------------------
+      # Real disaster-recovery requirement, not a CI workaround: every fresh Supabase
+      # project -- cloud or a from-scratch `supabase start` target like this one -- ships
+      # with its own out-of-the-box default privileges that grant `anon` everything on new
+      # tables in `public`. Our own migrations close this (see
+      # 20260720170000_reclose_anon_table_grants.sql), but that fix lives in
+      # supabase/migrations/, which this restore target deliberately never runs (previous
+      # step just moved it back purely for repo hygiene, after the restore was already
+      # done). `pg_dump` doesn't help either: it only emits an explicit REVOKE for a role
+      # that currently HAS a privilege, so a table with a clean ACL on the source dumps
+      # with no anon statement at all -- nothing to counteract this target's own fresh
+      # baseline when schema.sql recreates that table early in the replay. Net effect,
+      # proven by this drill: restoring schema.sql + data.sql alone, exactly as a real
+      # disaster recovery would, silently reintroduces anon-writable tables regardless of
+      # how clean the live source database is. Real incident runbooks need this exact
+      # hardening pass after any raw restore, before the system is safe to bring back
+      # online -- so it belongs here, not only in our migrations.
+      - name: Re-harden anon table privileges after raw restore
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 \
+            -c "revoke all on all tables in schema public from anon;"
+
+      # --------------------------------------------------------------------------------
       # Phase 3 -- verify + store. Don't hardcode an expected row count: this may run
       # against an empty dev project or one with the ~1,400-student synthetic dataset,
       # depending on when it fires. What must hold every time is that the restore is
