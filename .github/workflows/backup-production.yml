@@ -3,12 +3,19 @@ name: Backup — production
 # Daily, not weekly like dev/staging -- production holds real children's data, not
 # disposable synthetic data, once it exists. `workflow_dispatch` lets the Architect run
 # the drill on demand. Scaffolded now, before the production Supabase project exists
-# (see docs/DECISIONS.md): every run will fail cleanly and immediately at
-# _backup.yml's "Require SUPABASE_DB_URL" guard until the `production` GitHub
-# Environment has that secret set -- that fail-loud behavior is the intended, correct
-# no-op, not a bug to fix. Turning this on for real is: create the production Supabase
-# project, add its SUPABASE_DB_URL secret to the `production` GitHub Environment. No
-# workflow-file changes needed at that point.
+# (see DECISIONS.md): every run will fail cleanly and immediately at
+# _backup.yml's "Require SUPABASE_DB_URL" guard until the `prod` GitHub Environment has
+# that secret set -- that fail-loud behavior is the intended, correct no-op, not a bug
+# to fix. Turning this on for real is: create the production Supabase project, add its
+# SUPABASE_DB_URL secret to the `prod` GitHub Environment. No workflow-file changes
+# needed at that point.
+#
+# Environment named `prod`, not `production` -- GitHub rejected `production` outright
+# ("Name has already been taken") because Vercel's own GitHub integration auto-creates
+# a `Production` environment on this repo the moment a Vercel project is linked, and
+# GitHub treats environment names as case-insensitive for uniqueness. `dev` and
+# `staging` didn't collide (Vercel only auto-creates `Production` and `Preview`, not
+# `Development` or anything matching `staging`), so only this one needed renaming.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -18,5 +25,5 @@ jobs:
   backup:
     uses: ./.github/workflows/_backup.yml
     with:
-      environment: production
+      environment: prod
     secrets: inherit

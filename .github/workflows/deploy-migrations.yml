@@ -7,12 +7,17 @@ name: Deploy migrations
 #
 # `workflow_dispatch` ONLY -- never `push`, never `schedule`. Migrations must never
 # auto-apply to any cloud project. The `environment` input is what activates a
-# required-reviewer protection rule on `production` specifically for THIS workflow
-# (configured in GitHub Settings -> Environments -> production, not in this file) --
-# the backup workflows deliberately stay ungated (see backup-production.yml's comment
-# on why gating a read-only, unattended scheduled op is the wrong tradeoff). This file
-# is the one place in the whole repo that can write to a cloud project's schema, so
-# it's also the one place production gets a human-approval gate.
+# required-reviewer protection rule on `prod` specifically for THIS workflow
+# (configured in GitHub Settings -> Environments -> prod, not in this file) -- the
+# backup workflows deliberately stay ungated (see backup-production.yml's comment on
+# why gating a read-only, unattended scheduled op is the wrong tradeoff). This file is
+# the one place in the whole repo that can write to a cloud project's schema, so it's
+# also the one place production gets a human-approval gate.
+#
+# Environment named `prod`, not `production` -- GitHub rejected `production` outright
+# ("Name has already been taken") because Vercel's own GitHub integration auto-creates
+# a `Production` environment on this repo the moment a Vercel project is linked, and
+# GitHub treats environment names as case-insensitive for uniqueness.
 on:
   workflow_dispatch:
     inputs:
@@ -23,7 +28,7 @@ on:
         options:
           - dev
           - staging
-          - production
+          - prod
 
 jobs:
   # Backup the target BEFORE writing to it. Reuses _backup.yml's dump/restore/verify

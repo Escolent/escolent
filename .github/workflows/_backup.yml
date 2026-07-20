@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       environment:
-        description: "Which GitHub Environment's SUPABASE_DB_URL to back up (dev / staging / production)"
+        description: "Which GitHub Environment's SUPABASE_DB_URL to back up (dev / staging / prod)"
         required: true
         type: string
 
@@ -18,7 +18,7 @@ jobs:
     name: Dump ${{ inputs.environment }} -> restore into a fresh local stack -> verify
     runs-on: ubuntu-latest
     # Scopes the one real credential each of these runs touches to the matching
-    # per-tier GitHub Environment (dev / staging / production), separate from ordinary
+    # per-tier GitHub Environment (dev / staging / prod), separate from ordinary
     # repo/Actions secrets, so each can be reviewed and rotated independently and none
     # of them is ever available to ci.yml's jobs.
     environment: ${{ inputs.environment }}
@@ -31,7 +31,7 @@ jobs:
     steps:
       # Fail loudly and immediately if the secret hasn't been added yet, rather than
       # letting every later step silently no-op on an empty --db-url. Expected/normal
-      # for the production environment before that project exists (see
+      # for the `prod` environment before that project exists (see
       # backup-production.yml's own comment).
       - name: Require SUPABASE_DB_URL
         run: |

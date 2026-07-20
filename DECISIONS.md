@@ -95,9 +95,18 @@ isolation, $0 extra cost, same synthetic-data-only rule as dev). Defer creating 
 production Supabase project until shortly before the first real pilot. Fully
 parameterize CI/backups/migration-deploy for all three tiers now (`_backup.yml` +
 `backup-dev.yml`/`backup-staging.yml`/`backup-production.yml`, `deploy-migrations.yml`)
-so `backup-production.yml` and the `production` input on `deploy-migrations.yml` exist
-and fail cleanly at a "secret not set" guard today, and become live the moment the
+so `backup-production.yml` and the `prod` input on `deploy-migrations.yml` exist and
+fail cleanly at a "secret not set" guard today, and become live the moment the
 project + one secret exist — no workflow-file changes needed at that point.
+
+**Naming note (2026-07-21):** the GitHub Environment for this tier is named `prod`,
+not `production` — GitHub rejected `production` outright ("Name has already been
+taken") because Vercel's own GitHub integration auto-creates a `Production`
+environment on this repo the moment a Vercel project is linked, and GitHub treats
+environment names as case-insensitive for uniqueness. `dev` and `staging` were
+unaffected (Vercel only auto-creates `Production` and `Preview`). Workflow file names
+(`backup-production.yml`) are unchanged — only the literal `environment:` value and
+the `deploy-migrations.yml` choice option changed, from `production` to `prod`.
 
 **Why.** Paying $25/month for an empty production database for ~5 months before it has
 a reason to exist is money spent for no benefit, and directly conflicts with CLAUDE.md's
