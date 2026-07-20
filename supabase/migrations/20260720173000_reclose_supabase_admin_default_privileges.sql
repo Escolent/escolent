@@ -1,43 +1,57 @@
--- Escolent — close the parallel anon default-privileges gap for
--- supabase_admin-created tables, likely the real cause of the original drift.
+-- Escolent — the supabase_admin default-privileges gap CANNOT be closed by a
+-- migration, and here is the proof, kept for the record rather than deleted.
 --
--- 20260720170000_reclose_anon_table_grants.sql fixed the standing
--- default-privileges rule FOR ROLE postgres -- because our own migrations
--- always run as postgres. After applying it, a direct query against
--- pg_default_acl on the live dev database showed a SEPARATE, untouched rule:
+-- A direct pg_default_acl query against escolent-dev, after applying
+-- 20260720170000_reclose_anon_table_grants.sql, showed the postgres-scoped
+-- fix worked but a parallel rule survived untouched:
 --
 --   supabase_admin | public | r (relation) | anon=arwdDxtm (effectively ALL,
 --   including TRUNCATE)
 --
 -- i.e. any table created in `public` by the `supabase_admin` role -- not
--- `postgres` -- still auto-grants anon everything, TRUNCATE included, the
--- exact same class of gap check_rls_coverage() caught on public.ai_content.
+-- `postgres` -- still auto-grants anon everything by default. This is
+-- plausibly the actual mechanism behind the original drift on ai_content:
+-- our own migrations create every table as postgres (confirmed clean since
+-- the last fix), but Supabase's own platform tooling (e.g. Studio's Table
+-- Editor) plausibly performs its DDL as supabase_admin, which needs
+-- broader-than-project access than a customer's own postgres role gets.
 --
--- This plausibly explains the original mystery, more precisely than we could
--- say before: our own migrations create every table as postgres, and
--- ai_content's creation (20260718120000_initial_schema.sql, same file as the
--- correctly-ordered bulk revoke) was clean. Postgres privileges do not
--- silently reappear on their own once revoked -- so something AFTER that
--- clean deploy re-granted anon on ai_content specifically. Supabase's own
--- platform-side tooling (e.g. Studio's Table Editor) plausibly performs its
--- DDL as supabase_admin, not postgres, since it needs broader-than-project
--- access. Any such action touching ai_content would hit exactly this
--- still-open rule and reintroduce the grant, with zero involvement from our
--- own migrations -- which is consistent with everything observed so far.
+-- The first version of this migration tried the same fix as the postgres
+-- case:
 --
--- Same fix, same reasoning as before, just for the other role that can
--- create objects in this schema.
+--   alter default privileges for role supabase_admin in schema public
+--       revoke all on tables from anon;
+--
+-- This is IMPOSSIBLE on Supabase, not just here: `ALTER DEFAULT PRIVILEGES
+-- FOR ROLE X` requires the connecting role to either BE X or hold membership
+-- in X. `supabase_admin` is Supabase's own internal platform-management role,
+-- deliberately kept out of reach of the `postgres` role project owners get --
+-- on purpose, as a security boundary protecting Supabase's own automation
+-- from customer control. Proven twice: this statement failed identically
+-- against the real cloud project (SQLSTATE 42501, "permission denied to
+-- change default privileges") AND against a from-scratch local
+-- `supabase start` stack in CI -- the same restriction holds everywhere
+-- Supabase provisions a project, cloud or local. There is no SQL variant, no
+-- different connection string, no different account that changes this; it
+-- is not ours to grant.
+--
+-- What this means: we cannot PREVENT a future supabase_admin-created table
+-- from starting out anon-writable. We CAN and DO already have the correct
+-- mitigation for that: check_rls_coverage() (20260718120600_rls_coverage_test.sql)
+-- runs at the end of every migration and, since backup.yml now completes its
+-- restore/verify drill successfully, on every run of that workflow too --
+-- weekly on schedule, or on demand. Detection, not prevention, is the right
+-- and only available answer for this specific role. This is not a
+-- compromise: Supabase, not us, owns the responsibility for what its own
+-- platform role does by default, and our job is to catch drift quickly when
+-- it happens -- which the existing tooling now proves it does.
+--
+-- This migration re-asserts the current-state universal revoke (already run
+-- by 20260720170000 and therefore expected to be a no-op today, but cheap,
+-- idempotent, and worth repeating as the belt-and-suspenders pattern used
+-- throughout this schema) and re-runs the coverage check, rather than
+-- attempting the impossible default-privileges change.
 
-alter default privileges for role supabase_admin in schema public
-    revoke all on tables from anon;
-
--- Belt and suspenders: re-assert the current-state revoke too, in case
--- supabase_admin has already created something in public that the first
--- migration's `revoke all on all tables in schema public from anon` also
--- caught (that revoke is unconditional and covers every table regardless of
--- which role created it, so this is expected to be a no-op today -- but
--- cheap, idempotent, and consistent with the same belt-and-suspenders
--- pattern used everywhere else in this schema).
 revoke all on all tables in schema public from anon;
 
 select public.check_rls_coverage();
