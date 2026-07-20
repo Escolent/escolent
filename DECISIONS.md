@@ -78,5 +78,46 @@ more schools.** This is the company's central bet. Revisit annually.
 
 ---
 
-## ADR-005 — <next decision goes here>
+## ADR-005 — Production Supabase project deferred to ~November, not built in Phase 0
+**Date:** 2026-07-20 · **Status:** Accepted · **Decided by:** Architect
+
+**Context.** PROGRAM.md's Phase 0 BUILD list literally names "Three environments: dev
+(synthetic only) / staging / production" as a Weeks 1–2 item. Checked live: Supabase's
+free tier caps at 2 projects per org (`escolent-dev` already uses one slot); a 3rd
+project requires Pro at $25/month, and free projects auto-pause after a week of
+inactivity. Hosting cost is not tracked anywhere in COST-DISCIPLINE.md's budget
+(currently Claude-only, ~$250/month all-in). Phase 0's actual ship target — two
+synthetic schools, proven tenant isolation — doesn't itself require a third project,
+and production won't have a real user until pilots (PROGRAM.md's own timeline: Nov–Dec).
+
+**Decision.** Create `escolent-staging` now, as a second free Supabase project (real
+isolation, $0 extra cost, same synthetic-data-only rule as dev). Defer creating a
+production Supabase project until shortly before the first real pilot. Fully
+parameterize CI/backups/migration-deploy for all three tiers now (`_backup.yml` +
+`backup-dev.yml`/`backup-staging.yml`/`backup-production.yml`, `deploy-migrations.yml`)
+so `backup-production.yml` and the `production` input on `deploy-migrations.yml` exist
+and fail cleanly at a "secret not set" guard today, and become live the moment the
+project + one secret exist — no workflow-file changes needed at that point.
+
+**Why.** Paying $25/month for an empty production database for ~5 months before it has
+a reason to exist is money spent for no benefit, and directly conflicts with CLAUDE.md's
+"we are one person, every new dependency is a debt." Building the plumbing now and the
+project later gets the same end state at the same readiness, for less cost, with no
+loss of rigor — the CI/config work is the part that's actually hard to retrofit under
+time pressure; creating a Supabase project is a five-minute dashboard action.
+
+**Rejected alternative.** All three projects created this week, matching PROGRAM.md's
+literal text exactly. Rejected because it spends real money (~$100–150 over the
+deferral period) buying nothing Phase 0's own ship target needs, and the free-tier
+auto-pause risk on an unused production project is itself an operational annoyance to
+manage for months before it matters.
+
+**Revisit when.** Shortly before the first scheduled pilot school (per PROGRAM.md,
+~November), or sooner if the plan changes and a real second environment consumer
+(e.g. a second developer, a real customer conversation needing a live demo) appears
+earlier than expected.
+
+---
+
+## ADR-006 — <next decision goes here>
 **Date:** · **Status:** Proposed

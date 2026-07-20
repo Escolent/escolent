@@ -1,0 +1,16 @@
+name: Backup — staging
+
+# Weekly, low-traffic slot (Sunday 03:00 UTC) -- staging holds synthetic data only,
+# same as dev (see docs/DECISIONS.md), so the same disposable-data cadence applies.
+# `workflow_dispatch` lets the Architect run the drill on demand.
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    uses: ./.github/workflows/_backup.yml
+    with:
+      environment: staging
+    secrets: inherit

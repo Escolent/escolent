@@ -1,0 +1,22 @@
+name: Backup — production
+
+# Daily, not weekly like dev/staging -- production holds real children's data, not
+# disposable synthetic data, once it exists. `workflow_dispatch` lets the Architect run
+# the drill on demand. Scaffolded now, before the production Supabase project exists
+# (see docs/DECISIONS.md): every run will fail cleanly and immediately at
+# _backup.yml's "Require SUPABASE_DB_URL" guard until the `production` GitHub
+# Environment has that secret set -- that fail-loud behavior is the intended, correct
+# no-op, not a bug to fix. Turning this on for real is: create the production Supabase
+# project, add its SUPABASE_DB_URL secret to the `production` GitHub Environment. No
+# workflow-file changes needed at that point.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    uses: ./.github/workflows/_backup.yml
+    with:
+      environment: production
+    secrets: inherit

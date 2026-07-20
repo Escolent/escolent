@@ -1,0 +1,17 @@
+name: Backup — dev
+
+# Weekly, low-traffic slot (Sunday 03:00 UTC) -- dev data is disposable/synthetic,
+# so daily would just burn CI minutes for no benefit. `workflow_dispatch` lets the
+# Architect run the drill on demand (e.g. to demo "we actually restore it, timed" for a
+# gate conversation) without waiting for the schedule.
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    uses: ./.github/workflows/_backup.yml
+    with:
+      environment: dev
+    secrets: inherit

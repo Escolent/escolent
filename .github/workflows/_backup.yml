@@ -1,31 +1,42 @@
-name: Backup (dump, restore, time, verify)
+name: _Backup (reusable — dump, restore, time, verify)
 
-# Weekly, low-traffic slot (Sunday 03:00 UTC) -- dev data is disposable/synthetic today,
-# so daily would just burn CI minutes for no benefit. `workflow_dispatch` lets the
-# Architect run the drill on demand (e.g. to demo "we actually restore it, timed" for the
-# Phase 0 gate conversation) without waiting for the schedule.
+# Reusable workflow, not directly runnable from the Actions UI (no `workflow_dispatch`/
+# `schedule` triggers of its own — those live on the thin per-environment callers:
+# backup-dev.yml, backup-staging.yml, backup-production.yml). One copy of the actual
+# dump/restore/verify logic means dev, staging, and production can never drift from
+# each other; only the `environment` input differs between callers.
 on:
-  schedule:
-    - cron: "0 3 * * 0"
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Which GitHub Environment's SUPABASE_DB_URL to back up (dev / staging / production)"
+        required: true
+        type: string
 
 jobs:
   backup:
-    name: Dump cloud dev -> restore into a fresh local stack -> verify
+    name: Dump ${{ inputs.environment }} -> restore into a fresh local stack -> verify
     runs-on: ubuntu-latest
-    # Scopes the one real credential this whole repo's CI touches to a dedicated
-    # GitHub Environment ("backups"), separate from ordinary repo/Actions secrets, so it
-    # can be reviewed and rotated in one place and is never available to ci.yml's jobs.
-    environment: backups
+    # Scopes the one real credential each of these runs touches to the matching
+    # per-tier GitHub Environment (dev / staging / production), separate from ordinary
+    # repo/Actions secrets, so each can be reviewed and rotated independently and none
+    # of them is ever available to ci.yml's jobs.
+    environment: ${{ inputs.environment }}
     env:
-      SUPABASE_DEV_DB_URL: ${{ secrets.SUPABASE_DEV_DB_URL }}
+      # Must be the DIRECT connection or SESSION pooler (port 5432), not the
+      # transaction pooler (port 6543, e.g. the POOLER_DATABASE_URL used in
+      # landing/.env.local for the app runtime) -- supabase db dump/push need
+      # session-level behavior the transaction pooler doesn't support.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       # Fail loudly and immediately if the secret hasn't been added yet, rather than
-      # letting every later step silently no-op on an empty --db-url.
-      - name: Require SUPABASE_DEV_DB_URL
+      # letting every later step silently no-op on an empty --db-url. Expected/normal
+      # for the production environment before that project exists (see
+      # backup-production.yml's own comment).
+      - name: Require SUPABASE_DB_URL
         run: |
-          if [ -z "$SUPABASE_DEV_DB_URL" ]; then
-            echo "::error::SUPABASE_DEV_DB_URL is not set. Add it as a secret on the 'backups' GitHub Environment (Settings -> Environments -> backups) before this workflow can run." >&2
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is not set. Add it as a secret on the '${{ inputs.environment }}' GitHub Environment (Settings -> Environments -> ${{ inputs.environment }}) before this workflow can run." >&2
             exit 1
           fi
 
@@ -36,27 +47,30 @@ jobs:
           version: latest
 
       # --------------------------------------------------------------------------------
-      # Phase 1 -- dump (read-only from cloud dev). Three files, Supabase's own documented
-      # split: cluster roles, schema, data. Nothing here writes to the dev project.
+      # Phase 1 -- dump (read-only from the target project). Three files, Supabase's own
+      # documented split: cluster roles, schema, data. Nothing here writes to the project.
       # --------------------------------------------------------------------------------
       - name: Dump roles
-        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f roles.sql --role-only
+        run: supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
 
       - name: Dump schema
-        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f schema.sql
+        run: supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
 
       # storage.buckets_vectors and storage.vector_indexes are Supabase-platform-internal
-      # tables (the hosted Storage service's own vector-search bookkeeping) -- not part of
-      # Escolent's own schema, not created by anything in supabase/migrations/, and not
-      # writable by the `postgres` role even though they dump fine. Confirmed by inspecting
-      # a full data.sql: every one of our own tables (all of `public`, all of `auth`) restores
-      # cleanly: these two are the last COPY statements in the file, after everything we
-      # actually care about. Restoring their data isn't needed to prove our record-spine +
-      # RLS survive a backup/restore round trip, and including them turns an unrelated grant
-      # gap into a fatal error for the whole single-transaction restore. Excluded from the
-      # data-only dump; schema.sql still creates both tables.
+      # tables (the hosted Storage service's own vector-search bookkeeping -- confirmed
+      # from Supabase's own open-source storage repo, migrations/tenant/0045-vector-buckets.sql,
+      # not assumed from the name) -- not part of Escolent's own schema, not created by
+      # anything in supabase/migrations/, and not writable by the `postgres` role even
+      # though they dump fine. Confirmed by inspecting a full data.sql: every one of our
+      # own tables (all of `public`, all of `auth`) restores cleanly; these two are the
+      # last COPY statements in the file, after everything we actually care about.
+      # Restoring their data isn't needed to prove our record-spine + RLS survive a
+      # backup/restore round trip, and including them turns an unrelated grant gap into
+      # a fatal error for the whole single-transaction restore. Excluded from the
+      # data-only dump; schema.sql still creates both tables. Same on every environment --
+      # this is a Supabase platform characteristic, not specific to any one project.
       - name: Dump data
-        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
+        run: supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --data-only --use-copy --exclude storage.buckets_vectors --exclude storage.vector_indexes
 
       # --------------------------------------------------------------------------------
       # Phase 2 -- restore into a fresh, disposable target, timed.
@@ -90,7 +104,7 @@ jobs:
           restore_seconds=$((SECONDS - restore_start))
           echo "Restore completed in ${restore_seconds}s"
           {
-            echo "### Backup restore drill"
+            echo "### Backup restore drill — ${{ inputs.environment }}"
             echo "roles.sql + schema.sql + data.sql restored in **${restore_seconds} seconds**."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -127,8 +141,8 @@ jobs:
 
       # --------------------------------------------------------------------------------
       # Phase 3 -- verify + store. Don't hardcode an expected row count: this may run
-      # against an empty dev project or one with the ~1,400-student synthetic dataset,
-      # depending on when it fires. What must hold every time is that the restore is
+      # against an empty project or one with real/synthetic data, depending on the
+      # environment and when it fires. What must hold every time is that the restore is
       # schema-shaped: at least the 28 tables the migrations define exist, and the
       # migrations' own structural RLS-coverage check still passes against the restored
       # copy (proves RLS, not just tables, survived the round trip).
@@ -158,7 +172,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: escolent-dev-backup-${{ github.run_id }}
+          name: escolent-${{ inputs.environment }}-backup-${{ github.run_id }}
           path: |
             roles.sql
             schema.sql

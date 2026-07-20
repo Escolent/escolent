@@ -1,0 +1,76 @@
+name: Deploy migrations
+
+# The first automated path for pushing supabase/migrations/ to a real project --
+# before this, `supabase db push` only ever ran by hand, from the Architect's own
+# linked machine. Moving it into a clean CI checkout removes hand-run drift risk
+# (no local uncommitted state, no "which machine was linked to what" ambiguity).
+#
+# `workflow_dispatch` ONLY -- never `push`, never `schedule`. Migrations must never
+# auto-apply to any cloud project. The `environment` input is what activates a
+# required-reviewer protection rule on `production` specifically for THIS workflow
+# (configured in GitHub Settings -> Environments -> production, not in this file) --
+# the backup workflows deliberately stay ungated (see backup-production.yml's comment
+# on why gating a read-only, unattended scheduled op is the wrong tradeoff). This file
+# is the one place in the whole repo that can write to a cloud project's schema, so
+# it's also the one place production gets a human-approval gate.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Which environment to push supabase/migrations/ to"
+        required: true
+        type: choice
+        options:
+          - dev
+          - staging
+          - production
+
+jobs:
+  # Backup the target BEFORE writing to it. Reuses _backup.yml's dump/restore/verify
+  # logic wholesale -- zero new code, and "back up before you migrate" is a strong,
+  # cheap safety property worth having unconditionally, not just for production.
+  backup-first:
+    uses: ./.github/workflows/_backup.yml
+    with:
+      environment: ${{ inputs.environment }}
+    secrets: inherit
+
+  deploy:
+    name: Push migrations to ${{ inputs.environment }}
+    needs: backup-first
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      # Must be the DIRECT connection or SESSION pooler (port 5432), same requirement
+      # and same reasoning as _backup.yml -- supabase db push needs session-level
+      # behavior the transaction pooler (port 6543) doesn't support.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Require SUPABASE_DB_URL
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::SUPABASE_DB_URL is not set. Add it as a secret on the '${{ inputs.environment }}' GitHub Environment (Settings -> Environments -> ${{ inputs.environment }}) before this workflow can run." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Print what WOULD apply before applying anything for real. `supabase db push`
+      # diffs against the target project's own remote migration-history table, so this
+      # only ever shows migrations that project hasn't already seen -- never a full
+      # replay of everything in supabase/migrations/.
+      - name: Show pending migration plan (dry run)
+        run: |
+          {
+            echo "### Pending migrations — ${{ inputs.environment }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          supabase db push --db-url "$SUPABASE_DB_URL" --dry-run | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push migrations
+        run: supabase db push --db-url "$SUPABASE_DB_URL"

@@ -72,7 +72,12 @@ No exceptions.
 - **Multi-tenant schema with Row-Level Security** — schools, students, guardians, staff
 - **🚨 The synthetic school generator** — 1,400 fake students, 12 years of deliberately messy
   fake history. **Real children's data never enters a dev environment. Ever.**
-- Three environments: dev (synthetic only) / staging / production
+- Three environments: dev (synthetic only) / staging / production. **Amended
+  2026-07-20 (see DECISIONS.md ADR-005):** dev + staging are real this week, both
+  free (Supabase's free tier covers 2 projects). Production is deferred to ~November,
+  near the first real pilot — CI/config for all three is built now, so turning
+  production on later is a short mechanical task (create the project, add one
+  secret), not a scramble.
 - CI, first deploy, **tested** backups
 - First Skills: `rls-policy-pattern`, `supabase-migration-pattern`, `ai-gateway-call`
 
