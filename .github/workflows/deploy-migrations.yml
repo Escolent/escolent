@@ -46,9 +46,14 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     env:
-      # Must be the DIRECT connection or SESSION pooler (port 5432), same requirement
-      # and same reasoning as _backup.yml -- supabase db push needs session-level
-      # behavior the transaction pooler (port 6543) doesn't support.
+      # Must be the SESSION pooler (port 5432, host *.pooler.supabase.com,
+      # username postgres.<project-ref>) -- see _backup.yml's env block for
+      # the full reasoning. Proven live during escolent-staging's setup: the
+      # direct connection (db.<project-ref>.supabase.co) is IPv6-only and
+      # unreachable from GitHub Actions runners; the transaction pooler
+      # (port 6543) doesn't support the session-level behavior supabase db
+      # push needs. Session pooler is the only one of the three that works
+      # here.
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Require SUPABASE_DB_URL

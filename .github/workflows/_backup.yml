@@ -23,10 +23,24 @@ jobs:
     # of them is ever available to ci.yml's jobs.
     environment: ${{ inputs.environment }}
     env:
-      # Must be the DIRECT connection or SESSION pooler (port 5432), not the
-      # transaction pooler (port 6543, e.g. the POOLER_DATABASE_URL used in
-      # landing/.env.local for the app runtime) -- supabase db dump/push need
-      # session-level behavior the transaction pooler doesn't support.
+      # Must be the SESSION pooler (port 5432, host *.pooler.supabase.com,
+      # username postgres.<project-ref>) -- NOT the direct connection
+      # (db.<project-ref>.supabase.co) and NOT the transaction pooler (port
+      # 6543, e.g. the POOLER_DATABASE_URL used in landing/.env.local for the
+      # app runtime).
+      #
+      # Proven live, not just documented: escolent-staging's first setup used
+      # the direct connection here and every dump step failed identically --
+      # "pg_dumpall: error: connection ... failed: Network is unreachable" --
+      # because Supabase's direct-connection host resolves IPv6-only, and
+      # GitHub Actions runners have no IPv6 egress. Session pooler resolves
+      # IPv4 and fixed it immediately, no other change needed. Transaction
+      # pooler is wrong for a different reason: supabase db dump/push need
+      # session-level behavior it doesn't support. This same IPv6 gotcha is
+      # already documented independently in supabase/seed/README.md and
+      # supabase/tests/test_rls_isolation.py's header, for the same reason,
+      # in a different context (the synthetic-data seeder and the RLS
+      # behavioral suite) -- three independent confirmations of one fact.
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       # Fail loudly and immediately if the secret hasn't been added yet, rather than
