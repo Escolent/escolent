@@ -1,0 +1,16 @@
+# Pinned dependencies for the synthetic school data generator
+# (supabase/seed/generate_synthetic_schools.py).
+#
+# Same two libraries already used ad hoc by supabase/tests/test_rls_isolation.py
+# (psycopg to talk to Postgres, nothing else) plus Faker for realistic fake
+# names/emails/etc. Pinned here so "pip install -r requirements.txt" always
+# gives the exact same versions -- this file didn't exist before this script,
+# so it's a small standing improvement for the whole supabase/ Python tooling,
+# not just this one script.
+#
+# Install into a throwaway virtualenv, e.g.:
+#   python3 -m venv .venv-synthetic-data
+#   .venv-synthetic-data/bin/pip install -r supabase/seed/requirements.txt
+
+psycopg[binary]==3.2.13
+Faker==37.6.0

@@ -4,3 +4,6 @@ torenone-reference/
 .DS_Store
 .claude/worktrees/
 .venv-rls-test/
+.venv-synthetic-data/
+__pycache__/
+*.pyc
