@@ -1,0 +1,69 @@
+name: CI
+
+# Runs on every push (any branch), every PR, and on demand. There is no cron/schedule here
+# on purpose -- this workflow only ever touches the disposable local Supabase stack it boots
+# itself, so it needs no secrets and there is nothing time-sensitive to re-check overnight.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  schema:
+    name: Schema + RLS (local Supabase stack)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Official action -- installs the real Supabase CLI binary, not a hand-rolled
+      # curl/download step (fewer moving parts, stays current with Supabase's own releases).
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # `supabase start` boots the real local stack (Postgres, GoTrue auth, the actual
+      # anon/authenticated/service_role platform roles) and auto-applies every migration
+      # in supabase/migrations/ as part of that boot. This is the real proof the 8
+      # migrations apply cleanly from scratch -- including migration 6's
+      # check_rls_coverage() check, which runs during apply and fails the step if any
+      # student-data table is missing RLS.
+      - name: supabase start (boots stack, applies all migrations)
+        run: supabase start
+
+      - name: Install Python test dependencies
+        run: pip install "psycopg[binary]==3.2.13" "pytest==8.3.4"
+
+      # POOLER_DATABASE_URL is the fixed, non-secret local connection string that
+      # `supabase start` always exposes for the `postgres` role on the local stack.
+      # That role has BYPASSRLS, which is exactly what supabase/tests/test_rls_isolation.py's
+      # seed fixture requires to set up cross-school fixtures before it flips into each
+      # impersonated role. Nothing in this job touches the real cloud project.
+      - name: Run RLS behavioral test suite
+        env:
+          POOLER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: pytest supabase/tests/test_rls_isolation.py -v
+
+  landing:
+    name: Landing (lint, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: landing/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      # Next's own build does the TypeScript type-check -- landing/package.json has no
+      # separate typecheck/test script to invent one for.
+      - run: npm run build

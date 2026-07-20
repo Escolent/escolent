@@ -1,0 +1,128 @@
+name: Backup (dump, restore, time, verify)
+
+# Weekly, low-traffic slot (Sunday 03:00 UTC) -- dev data is disposable/synthetic today,
+# so daily would just burn CI minutes for no benefit. `workflow_dispatch` lets the
+# Architect run the drill on demand (e.g. to demo "we actually restore it, timed" for the
+# Phase 0 gate conversation) without waiting for the schedule.
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    name: Dump cloud dev -> restore into a fresh local stack -> verify
+    runs-on: ubuntu-latest
+    # Scopes the one real credential this whole repo's CI touches to a dedicated
+    # GitHub Environment ("backups"), separate from ordinary repo/Actions secrets, so it
+    # can be reviewed and rotated in one place and is never available to ci.yml's jobs.
+    environment: backups
+    env:
+      SUPABASE_DEV_DB_URL: ${{ secrets.SUPABASE_DEV_DB_URL }}
+    steps:
+      # Fail loudly and immediately if the secret hasn't been added yet, rather than
+      # letting every later step silently no-op on an empty --db-url.
+      - name: Require SUPABASE_DEV_DB_URL
+        run: |
+          if [ -z "$SUPABASE_DEV_DB_URL" ]; then
+            echo "::error::SUPABASE_DEV_DB_URL is not set. Add it as a secret on the 'backups' GitHub Environment (Settings -> Environments -> backups) before this workflow can run." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # --------------------------------------------------------------------------------
+      # Phase 1 -- dump (read-only from cloud dev). Three files, Supabase's own documented
+      # split: cluster roles, schema, data. Nothing here writes to the dev project.
+      # --------------------------------------------------------------------------------
+      - name: Dump roles
+        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f roles.sql --role-only
+
+      - name: Dump schema
+        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f schema.sql
+
+      - name: Dump data
+        run: supabase db dump --db-url "$SUPABASE_DEV_DB_URL" -f data.sql --data-only --use-copy
+
+      # --------------------------------------------------------------------------------
+      # Phase 2 -- restore into a fresh, disposable target, timed.
+      #
+      # `supabase start` on an ordinary checkout would auto-apply supabase/migrations/
+      # first, which would collide with schema.sql (a full dump of the SAME tables) --
+      # every `CREATE TABLE` in schema.sql would fail with "relation already exists".
+      # A real restore drill needs a target with nothing but the bare platform
+      # (Postgres + GoTrue + the standard anon/authenticated/service_role roles), exactly
+      # like a brand-new Supabase project before any migration has run -- so migrations
+      # are set aside for this one boot only, and put back afterwards for repo hygiene.
+      # --------------------------------------------------------------------------------
+      - name: Set migrations aside for a truly fresh restore target
+        run: mv supabase/migrations supabase/migrations.disabled-for-restore-drill
+
+      - name: Start a fresh local Supabase stack (restore target)
+        run: supabase start
+
+      - name: Restore roles, schema, data -- timed
+        run: |
+          restore_start=$SECONDS
+          psql \
+            --single-transaction \
+            --variable ON_ERROR_STOP=1 \
+            --file roles.sql \
+            --file schema.sql \
+            --command "SET session_replication_role = replica" \
+            --file data.sql \
+            --dbname "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          restore_seconds=$((SECONDS - restore_start))
+          echo "Restore completed in ${restore_seconds}s"
+          {
+            echo "### Backup restore drill"
+            echo "roles.sql + schema.sql + data.sql restored in **${restore_seconds} seconds**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restore migrations directory (repo hygiene)
+        if: always()
+        run: mv supabase/migrations.disabled-for-restore-drill supabase/migrations
+
+      # --------------------------------------------------------------------------------
+      # Phase 3 -- verify + store. Don't hardcode an expected row count: this may run
+      # against an empty dev project or one with the ~1,400-student synthetic dataset,
+      # depending on when it fires. What must hold every time is that the restore is
+      # schema-shaped: at least the 28 tables the migrations define exist, and the
+      # migrations' own structural RLS-coverage check still passes against the restored
+      # copy (proves RLS, not just tables, survived the round trip).
+      # --------------------------------------------------------------------------------
+      - name: Verify restored schema is structurally sound
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare
+            table_count int;
+          begin
+            select count(*) into table_count
+            from information_schema.tables
+            where table_schema = 'public' and table_type = 'BASE TABLE';
+
+            if table_count < 28 then
+              raise exception 'expected at least 28 public tables after restore, found %', table_count;
+            end if;
+
+            raise notice 'restored public tables: %', table_count;
+          end $$;
+
+          select public.check_rls_coverage();
+          SQL
+
+      - name: Upload dump artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: escolent-dev-backup-${{ github.run_id }}
+          path: |
+            roles.sql
+            schema.sql
+            data.sql
+          retention-days: 90
