@@ -61,6 +61,7 @@ jobs:
       # are set aside for this one boot only, and put back afterwards for repo hygiene.
       # --------------------------------------------------------------------------------
       - name: Set migrations aside for a truly fresh restore target
+        id: set_migrations_aside
         run: mv supabase/migrations supabase/migrations.disabled-for-restore-drill
 
       - name: Start a fresh local Supabase stack (restore target)
@@ -84,8 +85,13 @@ jobs:
             echo "roles.sql + schema.sql + data.sql restored in **${restore_seconds} seconds**."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Only runs if migrations were actually moved aside -- otherwise (e.g. the secret
+      # guard above failed before this point) there's nothing to move back, and running
+      # unconditionally here just replaces one clear failure with a confusing second one
+      # ("No such file or directory"), which happened for real in this workflow's very
+      # first CI-verified run.
       - name: Restore migrations directory (repo hygiene)
-        if: always()
+        if: always() && steps.set_migrations_aside.outcome == 'success'
         run: mv supabase/migrations.disabled-for-restore-drill supabase/migrations
 
       # --------------------------------------------------------------------------------
