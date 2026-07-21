@@ -3,6 +3,7 @@ node_modules
 torenone-reference/
 .DS_Store
 .claude/worktrees/
+.claude/agent-memory/
 .venv-rls-test/
 .venv-synthetic-data/
 __pycache__/

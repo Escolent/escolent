@@ -1,0 +1,4 @@
+rank,school,total_score,confidence,confidence_note,d1_stack_25,d2_pain_20,d3_tech_20,d4_contact_15,d5_complexity_10,d6_budget_10,why
+1,Saving Grace Education Group,89.0,High,mostly hard data; 1 dimension inferred,25.0,18.0,18.0,8.0,10.0,10.0,very fragmented stack; clear operational pain on record; no in-house tech team; multi-curriculum complexity; affordability-positioned
+2,Think Digital Academy,89.0,High,mostly hard data; 1 dimension inferred,20.0,18.0,18.0,15.0,10.0,8.0,very fragmented stack; clear operational pain on record; no in-house tech team; named founder directly reachable; multi-curriculum complexity; budget-conscious
+3,Wolsey Hall Oxford,55.0,Medium,3/6 dimensions rest on inference,10.0,5.0,14.0,12.0,4.0,10.0,lean tech team; named decision-maker reachable; affordability-positioned

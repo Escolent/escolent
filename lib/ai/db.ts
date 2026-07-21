@@ -1,10 +1,12 @@
 // Escolent AI gateway — THE ONLY file in this repo that reads
 // SUPABASE_SERVICE_ROLE_KEY (plan C2/C5). Its factory has exactly one legitimate
-// caller: batch.ts's submit/ingest steps, which genuinely have no user session to
-// authenticate as (a Cloud Run cron job, not a request on anyone's behalf) — the
-// literal "background job" exception CLAUDE.md's RLS rule carves out.
+// caller: index.ts, which constructs it lazily and passes the resulting client into
+// batch.ts's submit/ingest steps as a parameter — batch.ts itself never imports this
+// file. Those steps genuinely have no user session to authenticate as (a Cloud Run
+// cron job, not a request on anyone's behalf) — the literal "background job"
+// exception CLAUDE.md's RLS rule carves out.
 //
-// gateway.ts's synchronous path must NEVER import this file — it always uses the
+// gateway.ts's synchronous path must NEVER touch this file — it always uses the
 // calling user's own authenticated client (plan C2). Enforced by eslint.config.mjs's
 // no-restricted-imports rule, not just this comment.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
