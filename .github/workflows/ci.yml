@@ -99,3 +99,44 @@ jobs:
       # trigger fires -- those need a real local Supabase stack (see the `schema`
       # job above) and are deferred, not silently skipped (plan Part D8).
       - run: npm run test
+
+  web:
+    name: Web (lint, typecheck, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            web/package-lock.json
+            lib/ai/package-lock.json
+
+      # web/package.json depends on "@escolent/ai-gateway": "file:../lib/ai" --
+      # a symlink, not a registry package. `npm ci` in web/ does NOT install
+      # that target's OWN dependencies (@anthropic-ai/sdk, @supabase/supabase-js)
+      # into web/node_modules; Node resolves imports from inside the symlink
+      # against lib/ai's OWN node_modules (its real, physical location), so
+      # lib/ai needs its own `npm ci` run first. Confirmed locally: removing
+      # lib/ai/node_modules reproduces this exact failure ("Module not found:
+      # Can't resolve '@anthropic-ai/sdk'") even though web's own install
+      # succeeded.
+      - name: Install the AI gateway's own dependencies (lib/ai/node_modules)
+        working-directory: lib/ai
+        run: npm ci
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # `next build` (aliased to `--webpack` in package.json -- see
+      # next.config.ts's comment on vercel/next.js#82945, an open Turbopack
+      # bug that breaks resolving lib/ai's NodeNext-style `./foo.js` imports
+      # to their real `./foo.ts` files) does its own TypeScript check too,
+      # same as landing -- the explicit `typecheck` step above just makes
+      # that fail fast, before spending time on a full build.
+      - run: npm run build

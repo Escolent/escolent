@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+/* Escolent design tokens — copied from landing/app/globals.css so the product
+   app is visually one family with the marketing site. LIGHT-FIRST.
+   Two-token accent split (WCAG requirement):
+     --accent-fill (#3b82f6): decorative only — glows, tinted backgrounds, shadows, dots.
+                              NOT safe for text (~3.9:1 on --bg).
+     --accent      (#1d4ed8): all text + icon rendering (~6.2:1 on --bg, AA pass). */
+:root {
+  color-scheme: light;
+
+  --bg:             #f8f9fb;
+  --surface:        #ffffff;
+  --surface-raised: #eef0f5;
+  --border:         #dce0e8;
+  --border-strong:  #b0b9c6;
+
+  --text:           #111827;  /* 16.84:1 on --bg */
+  --text-muted:     #4b5563;  /*  7.17:1 on --bg */
+  --text-subtle:    #5e6b79;  /*  5.17:1 on --bg */
+
+  --primary:        #1d4ed8;
+  --primary-hover:  #2563eb;
+  --primary-active: #1e40af;
+  --on-primary:     #ffffff;
+
+  --accent-fill:    #3b82f6;
+  --accent:         #1d4ed8;
+  --ring:           #1d4ed8;
+
+  --success:        #166534;
+  --danger:         #b91c1c;
+  --warning:        #b45309;
+}
+
+@theme inline {
+  --color-background:         var(--bg);
+  --color-surface:            var(--surface);
+  --color-surface-raised:     var(--surface-raised);
+  --color-border:             var(--border);
+  --color-border-strong:      var(--border-strong);
+  --color-foreground:         var(--text);
+  --color-muted:              var(--text-muted);
+  --color-subtle:             var(--text-subtle);
+  --color-primary:            var(--primary);
+  --color-primary-hover:      var(--primary-hover);
+  --color-primary-active:     var(--primary-active);
+  --color-primary-foreground: var(--on-primary);
+  --color-accent-fill:        var(--accent-fill);
+  --color-accent:             var(--accent);
+  --color-ring:               var(--ring);
+  --color-success:            var(--success);
+  --color-danger:             var(--danger);
+  --color-warning:            var(--warning);
+  --font-sans:                var(--font-geist-sans);
+  --font-mono:                var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
