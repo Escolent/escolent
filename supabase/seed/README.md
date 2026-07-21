@@ -163,3 +163,44 @@ disabled independently without touching the "normal" generation logic.
 The script prints a full summary at the end of every run: row counts per
 table, and a count of exactly how many rows fell into each mess category,
 so a run produces a legible receipt rather than silent completion.
+
+---
+
+# Demo AI-content seeder
+
+`seed_demo_ai_content.py` seeds five demo students covering all four states
+of the report-card `ai_content` state machine (draft / approved / published
+/ rejected, plus a draft with an edited body) -- so `design/DESIGN-SYSTEM.md`
+§7.2's state-machine visual language has something real to render against
+without spending any Anthropic API credit. Reusable: re-run it any time that
+UI changes and needs re-checking.
+
+```bash
+POOLER_DATABASE_URL=... .venv-rls-test/bin/python supabase/seed/seed_demo_ai_content.py
+```
+
+Same `POOLER_DATABASE_URL`/credential discipline as the synthetic generator
+above (session pooler, read into an env var, never logged). Uses the same
+`psycopg[binary]` pin already in `requirements.txt` -- no new dependency.
+
+`--cleanup` prints the exact two-statement DELETE block (without seeding
+anything) -- run it before any real school sees this database. `ai_generations`
+rows are **not** cascade-deleted by deleting the seeded students (verified
+against `ai_content_ai_generation_school_fk`'s `on delete set null`), so the
+block deletes those explicitly, by their exact deterministic ids, before
+deleting the students.
+
+Targets the Architect's real school/class (Riverside Primary / 8A
+Mathematics) by hardcoded id, guarded by a safety check that verifies those
+ids still resolve to the expected names before writing anything -- but
+creates entirely new, clearly-tagged students (`source_system =
+'design_system_demo_seed'`, a `"(seed)"` last-name suffix) rather than
+touching any real student. Idempotent: every row's id is a deterministic
+`uuid5` (own fixed namespace, distinct from the synthetic generator's), so
+re-running is safe -- confirmed by actually re-running it three times in a
+row, not assumed. Two real bugs surfaced exactly that way during development
+and are documented inline where they were fixed: forcing `status` back to
+`'draft'` on conflict, and unconditionally replaying the full transition
+sequence, are both illegal transitions the state-machine trigger correctly
+rejects on a second run -- the fix reads the row's current status first and
+only walks the remaining legal edges from there.

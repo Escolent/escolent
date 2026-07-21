@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/session";
+import { CARD_STATIC } from "@/lib/styles";
 
 export default async function DashboardPage() {
   const membership = await getCurrentMembership();
@@ -29,15 +30,17 @@ export default async function DashboardPage() {
   const hasStudents = (studentCount ?? 0) > 0;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex max-w-2xl flex-col gap-8 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground">{membership.schoolName}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          {membership.schoolName}
+        </h1>
         <p className="mt-1 text-sm text-muted">
           Signed in as {membership.email} · <span className="capitalize">{membership.role}</span>
         </p>
       </div>
 
-      <div className="rounded-lg border border-border bg-surface p-5">
+      <div className={CARD_STATIC}>
         <h2 className="text-sm font-medium text-foreground">Get to your first report card</h2>
         <p className="mt-1 text-sm text-muted">
           A report needs a class, a student, and that student enrolled in the class. Three quick
@@ -79,7 +82,8 @@ function StepBadge({ done, n }: { done: boolean; n: number }) {
           : "flex h-5 w-5 items-center justify-center rounded-full border border-border-strong text-xs font-medium text-subtle"
       }
     >
-      {done ? "✓" : n}
+      <span aria-hidden="true">{done ? "✓" : n}</span>
+      <span className="sr-only">{done ? `Step ${n}, complete` : `Step ${n}, not yet done`}</span>
     </span>
   );
 }

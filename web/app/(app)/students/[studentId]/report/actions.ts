@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ai } from "@escolent/ai-gateway";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +8,15 @@ import { getCurrentMembership, isStaffRole } from "@/lib/session";
 
 function reportPath(studentId: string): string {
   return `/students/${studentId}/report`;
+}
+
+// `flash` is a one-shot, redirect-only signal for the state-transition pulse
+// (design/DESIGN-SYSTEM.md §5.3) — it must never linger, so it's carried on
+// the URL from a real approve/reject redirect, not stored anywhere. A manual
+// refresh of that exact URL will replay the flash once more; an accepted,
+// honest trade-off rather than added client-side history-stripping logic.
+function reportPathWithFlash(studentId: string, classId: string, flash: string): string {
+  return `${reportPath(studentId)}?classId=${classId}&flash=${flash}`;
 }
 
 // The flagship call (plan §5). `ctx.supabase` is THIS request's own
@@ -115,6 +125,7 @@ export async function approveDraft(formData: FormData): Promise<void> {
   }
 
   const studentId = String(formData.get("student_id") ?? "");
+  const classId = String(formData.get("class_id") ?? "");
   const contentId = String(formData.get("content_id") ?? "");
   const expectedBody = String(formData.get("expected_body") ?? "");
   if (!contentId) {
@@ -162,6 +173,7 @@ export async function approveDraft(formData: FormData): Promise<void> {
   }
 
   revalidatePath(reportPath(studentId));
+  redirect(reportPathWithFlash(studentId, classId, "approved"));
 }
 
 // draft -> rejected, or approved -> rejected (both legal edges).
@@ -172,6 +184,7 @@ export async function rejectDraft(formData: FormData): Promise<void> {
   }
 
   const studentId = String(formData.get("student_id") ?? "");
+  const classId = String(formData.get("class_id") ?? "");
   const contentId = String(formData.get("content_id") ?? "");
   if (!contentId) {
     throw new Error("Missing draft id.");
@@ -185,6 +198,7 @@ export async function rejectDraft(formData: FormData): Promise<void> {
   }
 
   revalidatePath(reportPath(studentId));
+  redirect(reportPathWithFlash(studentId, classId, "rejected"));
 }
 
 // Writes `edited_body` only — never `body` (the AI's original output stays

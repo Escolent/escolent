@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
+import { cn } from "@/lib/utils";
+import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SUCCESS, CARD_STATIC } from "@/lib/styles";
 import { approveDraft, editDraftBody, generateReport, rejectDraft } from "./actions";
 
 interface StudentRow {
@@ -54,16 +56,38 @@ function statusBadgeClass(status: AiContentRow["status"]): string {
   }
 }
 
+// design/DESIGN-SYSTEM.md §2.3/§6.4 — a left-edge accent strip, encoding
+// state by colour AND pattern, so state reads without the text badge. The
+// CSS classes already exist in globals.css (added with the shell pass, never
+// used until now).
+function stateAccentClass(status: AiContentRow["status"]): string {
+  return `state-accent-${status}`;
+}
+
+// ApprovalMark reuses the dashboard's StepBadge "done" treatment on purpose —
+// the same small filled circle-check means the same thing everywhere in the
+// product: a human signed off on this.
+function ApprovalMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success text-xs font-medium text-white"
+    >
+      ✓
+    </span>
+  );
+}
+
 export default async function ReportPage({
   params,
   searchParams,
 }: {
   params: Promise<{ studentId: string }>;
-  searchParams: Promise<{ classId?: string }>;
+  searchParams: Promise<{ classId?: string; flash?: string }>;
 }) {
   const membership = await getCurrentMembership();
   const { studentId } = await params;
-  const { classId: requestedClassId } = await searchParams;
+  const { classId: requestedClassId, flash } = await searchParams;
 
   const supabase = await createClient();
 
@@ -103,7 +127,7 @@ export default async function ReportPage({
         <Link href="/students" className="text-sm text-accent underline">
           &larr; Back to students
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-foreground">{studentName}</h1>
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">{studentName}</h1>
         <p className="mt-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">
           {studentName} isn&apos;t enrolled in a class yet — a report comment needs a real
           subject to be written against.{" "}
@@ -144,8 +168,40 @@ export default async function ReportPage({
     generation = data;
   }
 
+  // Real approval attribution (design/DESIGN-SYSTEM.md §7.2) — "by you" is
+  // free; anyone else is looked up by name via the staff roster (RLS: any
+  // staff member can read the whole roster), never left as "another staff
+  // member" when a real name is available.
+  let approverName: string | null = null;
+  if (draft?.approved_by) {
+    if (draft.approved_by === membership.userId) {
+      approverName = "you";
+    } else {
+      const { data: approverStaff } = await supabase
+        .from("staff")
+        .select("first_name, last_name")
+        .eq("school_id", membership.schoolId)
+        .eq("user_id", draft.approved_by)
+        .maybeSingle<{ first_name: string; last_name: string }>();
+      approverName = approverStaff ? `${approverStaff.first_name} ${approverStaff.last_name}` : "a colleague";
+    }
+  }
+
   const canWrite = isStaffRole(membership.role);
   const displayBody = draft?.edited_body?.text ?? draft?.body?.text ?? "";
+  const isEdited = Boolean(draft?.edited_body?.text) && draft?.edited_body?.text !== draft?.body?.text;
+
+  // A human decision (approve/reject/publish) gets a one-time colour pulse
+  // (§5.3) — only right after the specific action that caused it, driven by
+  // a query param the actions set on redirect, never on an ordinary reload.
+  const flashColorVar =
+    flash === draft?.status
+      ? flash === "rejected"
+        ? "var(--danger)"
+        : flash === "published"
+          ? "var(--primary)"
+          : "var(--success)"
+      : null;
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -153,7 +209,9 @@ export default async function ReportPage({
         <Link href="/students" className="text-sm text-accent underline">
           &larr; Back to students
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-foreground">{studentName} — report comment</h1>
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">
+          {studentName} — report comment
+        </h1>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -177,10 +235,7 @@ export default async function ReportPage({
       </div>
 
       {canWrite ? (
-        <form
-          action={generateReport}
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-        >
+        <form action={generateReport} className={cn(CARD_STATIC, "flex flex-col gap-3")}>
           <input type="hidden" name="student_id" value={studentId} />
           <input type="hidden" name="class_id" value={selectedClassId} />
           <label className="flex flex-col gap-1 text-sm text-foreground">
@@ -197,10 +252,7 @@ export default async function ReportPage({
             The AI writes only from these notes — it does not invent grades, incidents, or
             achievements. Nothing reaches a parent until a human approves the exact text below.
           </p>
-          <button
-            type="submit"
-            className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
-          >
+          <button type="submit" className={cn(BUTTON_PRIMARY, "self-start")}>
             Generate comment
           </button>
         </form>
@@ -209,11 +261,21 @@ export default async function ReportPage({
       )}
 
       {draft && (
-        <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
+        <div
+          className={cn(CARD_STATIC, "relative flex flex-col gap-4 animate-fade-in", {
+            "animate-state-flash": Boolean(flashColorVar),
+          })}
+          style={flashColorVar ? ({ "--flash": flashColorVar } as React.CSSProperties) : undefined}
+        >
+          <div
+            className={cn("absolute inset-y-0 left-0 w-1 rounded-l-2xl", stateAccentClass(draft.status))}
+            aria-hidden="true"
+          />
+
           <div className="flex items-center justify-between gap-3">
             <span className={statusBadgeClass(draft.status)}>{draft.status}</span>
             {generation && (
-              <span className="text-right text-xs text-subtle">
+              <span className="text-right font-mono text-xs text-subtle">
                 {generation.model} · {generation.input_tokens ?? 0}+{generation.output_tokens ?? 0}{" "}
                 tokens · {generation.latency_ms ?? 0}ms ·{" "}
                 <strong className="text-foreground">${(generation.cost_usd ?? 0).toFixed(6)}</strong>
@@ -221,15 +283,22 @@ export default async function ReportPage({
             )}
           </div>
 
+          {approverName && (
+            <div className="flex items-center gap-2 text-sm text-foreground">
+              <ApprovalMark />
+              <span>
+                Approved by {approverName}
+                {draft.approved_at ? ` on ${new Date(draft.approved_at).toLocaleString()}` : ""}.
+              </span>
+            </div>
+          )}
+
           <p className="whitespace-pre-wrap rounded-md bg-surface-raised p-3 text-sm text-foreground">
             {displayBody}
           </p>
 
-          {draft.status === "approved" && (
-            <p className="text-xs text-muted">
-              Approved {draft.approved_by === membership.userId ? "by you" : "by another staff member"}
-              {draft.approved_at ? ` on ${new Date(draft.approved_at).toLocaleString()}` : ""}.
-            </p>
+          {isEdited && (
+            <p className="text-xs text-subtle">✏️ Edited — this is not the AI&apos;s original wording.</p>
           )}
 
           {canWrite && (draft.status === "draft" || draft.status === "approved") && (
@@ -249,10 +318,7 @@ export default async function ReportPage({
                   defaultValue={displayBody}
                   className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-ring"
                 />
-                <button
-                  type="submit"
-                  className="self-start rounded-md border border-border px-4 py-2 text-sm text-foreground hover:bg-surface-raised"
-                >
+                <button type="submit" className={cn(BUTTON_SECONDARY, "self-start")}>
                   Save edit
                 </button>
               </form>
@@ -261,23 +327,19 @@ export default async function ReportPage({
                 {draft.status === "draft" && (
                   <form action={approveDraft}>
                     <input type="hidden" name="student_id" value={studentId} />
+                    <input type="hidden" name="class_id" value={selectedClassId} />
                     <input type="hidden" name="content_id" value={draft.id} />
                     <input type="hidden" name="expected_body" value={displayBody} />
-                    <button
-                      type="submit"
-                      className="rounded-md bg-success px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-                    >
+                    <button type="submit" className={BUTTON_SUCCESS}>
                       Approve
                     </button>
                   </form>
                 )}
                 <form action={rejectDraft}>
                   <input type="hidden" name="student_id" value={studentId} />
+                  <input type="hidden" name="class_id" value={selectedClassId} />
                   <input type="hidden" name="content_id" value={draft.id} />
-                  <button
-                    type="submit"
-                    className="rounded-md border border-danger/40 px-4 py-2 text-sm text-danger hover:bg-danger/5"
-                  >
+                  <button type="submit" className={BUTTON_DESTRUCTIVE}>
                     Reject
                   </button>
                 </form>
