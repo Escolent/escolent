@@ -1,8 +1,8 @@
-// Escolent AI gateway — the provider abstraction (plan C5 / D6). No SDK import in this
-// file: gateway.ts (and, in step 3, batch.ts) depend on this interface, not on
-// '@anthropic-ai/sdk' directly, so provider-anthropic.ts stays the only file that does
-// (CLAUDE.md non-negotiable #3 / ADR-002 — "switching providers becomes a one-file
-// change").
+// Escolent AI gateway — the provider abstraction (plan C5 / D6, extended in step 3 for
+// the batch path). No SDK import in this file: gateway.ts and batch.ts depend on this
+// interface, not on '@anthropic-ai/sdk' directly, so provider-anthropic.ts stays the
+// only file that does (CLAUDE.md non-negotiable #3 / ADR-002 — "switching providers
+// becomes a one-file change").
 import type { ApiModel } from './model.js';
 
 export interface CompleteParams {
@@ -28,10 +28,51 @@ export interface CompleteResult {
   stopReason: string | null;
 }
 
+export interface BatchRequestItem {
+  /** Opaque to the provider — batch.ts encodes {runId}:{studentId}:{classId}, decodes it back on ingest. */
+  customId: string;
+  model: ApiModel;
+  /** The shared, per-school system prefix (rubric/house-style/syllabus) — plan C4 step 2. */
+  system: string;
+  /** True only if `system` clears the ~4096-token minimum cacheable prefix (plan C4 step 2). */
+  cacheSystem: boolean;
+  user: string;
+  maxTokens: number;
+}
+
+export interface SubmitBatchResult {
+  batchId: string;
+}
+
+export interface BatchStatus {
+  /** Anthropic's own enum: 'in_progress' while running, 'ended' once every item has a result. */
+  processingStatus: 'in_progress' | 'canceling' | 'ended';
+  counts: {
+    processing: number;
+    succeeded: number;
+    errored: number;
+    canceled: number;
+    expired: number;
+  };
+}
+
+export interface BatchResultItem {
+  customId: string;
+  status: 'succeeded' | 'errored' | 'canceled' | 'expired';
+  /** Only set when status === 'succeeded'. */
+  output?: string;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheCreationTokens: number;
+  };
+  stopReason?: string | null;
+}
+
 export interface Provider {
   complete(p: CompleteParams): Promise<CompleteResult>;
-  /** Batch path — step 3. Not implemented by any Provider in this step. */
-  submitBatch(...args: unknown[]): Promise<never>;
-  /** Batch path — step 3. Not implemented by any Provider in this step. */
-  results(...args: unknown[]): Promise<never>;
+  submitBatch(items: BatchRequestItem[]): Promise<SubmitBatchResult>;
+  batchStatus(batchId: string): Promise<BatchStatus>;
+  batchResults(batchId: string): AsyncIterable<BatchResultItem>;
 }

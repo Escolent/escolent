@@ -79,7 +79,11 @@ function createStubProvider(overrides: Partial<CompleteResult> = {}) {
     async submitBatch(): Promise<never> {
       throw new Error('not used in these tests');
     },
-    async results(): Promise<never> {
+    async batchStatus(): Promise<never> {
+      throw new Error('not used in these tests');
+    },
+    // eslint-disable-next-line require-yield -- deliberately throws before yielding
+    async *batchResults(): AsyncIterable<never> {
       throw new Error('not used in these tests');
     },
   };

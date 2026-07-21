@@ -23,18 +23,26 @@ export class AiGatewayError extends Error {
 }
 
 /**
- * Two distinct trigger conditions produce the SAME error type, on purpose (plan C2's
+ * Distinct trigger conditions produce the SAME error type, on purpose (plan C2's
  * "residual trade-off" + C6's new failure row):
  *   - 'preflight'            — C3 step 1, zero rows visible under the actor's own RLS
  *                              session. No Postgres error involved; no API call made yet.
  *   - 'ai_generations_insert'/'ai_content_insert' — a REAL Postgres 42501
- *     (insufficient_privilege) from the WITH CHECK on that table's INSERT policy.
+ *     (insufficient_privilege) from the WITH CHECK on that table's INSERT policy
+ *     (synchronous path only — service_role bypasses RLS entirely on the batch path).
+ *   - 'ai_batch_runs_insert' — a REAL Postgres 42501 on scheduleBatchRun's INSERT
+ *     (plan C4 step 1's `WITH CHECK (is_school_staff(school_id))` — the one moment
+ *     the whole batch path checks a real identity; see batch.ts).
  *
  * Callers must NEVER retry an AiAuthzError (C6's "New rule") — retrying an
  * authorization failure just fails again, and in the realistic case, it is evidence of
  * an actual attempted cross-tenant write, not a transient condition.
  */
-export type AiAuthzTrigger = 'preflight' | 'ai_generations_insert' | 'ai_content_insert';
+export type AiAuthzTrigger =
+  | 'preflight'
+  | 'ai_generations_insert'
+  | 'ai_content_insert'
+  | 'ai_batch_runs_insert';
 
 export interface AiAuthzErrorOptions {
   trigger: AiAuthzTrigger;
@@ -63,9 +71,12 @@ export class AiAuthzError extends AiGatewayError {
     );
   }
 
-  /** Call site 2 — a real 42501 on the ai_generations or ai_content insert (C6's new row). */
+  /**
+   * Call site 2 — a real 42501 on the ai_generations, ai_content, or ai_batch_runs
+   * insert (C6's new row; C4 step 1 for the batch-schedule case).
+   */
   static fromInsert(
-    where: 'ai_generations_insert' | 'ai_content_insert',
+    where: 'ai_generations_insert' | 'ai_content_insert' | 'ai_batch_runs_insert',
     code: string,
     opts: { generationId?: string; cause?: unknown } = {},
   ): AiAuthzError {

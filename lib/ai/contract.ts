@@ -49,3 +49,18 @@ export interface AiRunResult {
     latencyMs: number;
   };
 }
+
+/**
+ * scheduleBatchRun's context (plan C4 step 1 / step-3 scope decision: whole-school
+ * only — no caller-supplied item list, and therefore no new ai_batch_runs column to
+ * carry one). Deliberately narrower than AiRunContext: no `model` override (nothing on
+ * ai_batch_runs persists one; the batch always uses the resolved prompt's own
+ * model_default) and no `persist`/`cache` (batch always persists a draft per
+ * succeeded item, and caching is a submit-time decision made from the shared prefix's
+ * length, not a per-call opt-in).
+ */
+export interface ScheduleBatchContext {
+  /** The CALLING STAFF MEMBER's own authenticated client — same rule as AiRunContext.supabase. */
+  supabase: SupabaseClient;
+  schoolId: string;
+}
