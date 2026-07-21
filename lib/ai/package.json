@@ -1,0 +1,25 @@
+{
+  "name": "@escolent/ai-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Escolent's single AI gateway (CLAUDE.md non-negotiable #3 / ADR-002). Synchronous path only so far — see the plan's Part D.",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.70.0",
+    "@supabase/supabase-js": "^2.58.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "eslint": "^9.24.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.30.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -67,3 +67,35 @@ jobs:
       # Next's own build does the TypeScript type-check -- landing/package.json has no
       # separate typecheck/test script to invent one for.
       - run: npm run build
+
+  ai-gateway:
+    name: AI gateway (lib/ai — lint, typecheck, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lib/ai
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: lib/ai/package-lock.json
+
+      - run: npm ci
+      # Enforces the no-restricted-imports containment rule (eslint.config.mjs) --
+      # this is what turns "no file outside the gateway imports an AI SDK"
+      # (CLAUDE.md non-negotiable #3 / ADR-002) into a CI failure, not a
+      # code-review hope. Confirmed to actually bite locally before this job was
+      # added: a throwaway file importing @anthropic-ai/sdk outside
+      # provider-anthropic.ts fails this step.
+      - run: npm run lint
+      - run: npm run typecheck
+      # Unit tests (resolveModel, render, cost) plus gateway.ts behavior against a
+      # hand-stubbed Supabase client and a stub Provider -- zero network, zero API
+      # spend, zero Docker. What this job does NOT prove: that Postgres itself
+      # emits 42501 for a real RLS rejection, or that the ai_content state-machine
+      # trigger fires -- those need a real local Supabase stack (see the `schema`
+      # job above) and are deferred, not silently skipped (plan Part D8).
+      - run: npm run test
