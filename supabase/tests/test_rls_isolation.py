@@ -495,18 +495,39 @@ def seed(conn) -> Seed:
         # within-school guardian-isolation test (scenario 5): guardian_a1
         # must be able to read the one about student_a1 and NOT the one
         # about student_a2, even though both are genuinely published.
+        #
+        # Each gets its OWN ai_generations row, not a reuse of ai_generation_a --
+        # ai_content_ai_generation_id_uidx (20260721100000_ai_log_idempotency_keys.sql)
+        # now enforces at most one ai_content row per ai_generations row, matching
+        # the real gateway's own usage (lib/ai/gateway.ts never creates more than one
+        # ai_content row per ai.run() call). Nothing in this suite ever reads
+        # ai_generation_a/b back out for an assertion -- they exist purely to satisfy
+        # the composite FK -- so giving each published row its own generation costs
+        # nothing semantically and keeps this fixture honest about the invariant.
+        cur.execute(
+            "insert into public.ai_generations (school_id, task, model, status) "
+            "values (%s, 'seed_task', 'claude-haiku', 'ok') returning id",
+            (school_a,),
+        )
+        ai_generation_a1_published = cur.fetchone()[0]
         cur.execute(
             "insert into public.ai_content (school_id, content_type, subject_student_id, ai_generation_id, body) "
             "values (%s, 'report_comment', %s, %s, '{\"text\": \"about A1\"}'::jsonb) returning id",
-            (school_a, student_a1, ai_generation_a),
+            (school_a, student_a1, ai_generation_a1_published),
         )
         ai_content_a1_published = cur.fetchone()[0]
         _walk_to_published(cur, ai_content_a1_published, owner_a_user)
 
         cur.execute(
+            "insert into public.ai_generations (school_id, task, model, status) "
+            "values (%s, 'seed_task', 'claude-haiku', 'ok') returning id",
+            (school_a,),
+        )
+        ai_generation_a2_published = cur.fetchone()[0]
+        cur.execute(
             "insert into public.ai_content (school_id, content_type, subject_student_id, ai_generation_id, body) "
             "values (%s, 'report_comment', %s, %s, '{\"text\": \"about A2\"}'::jsonb) returning id",
-            (school_a, student_a2, ai_generation_a),
+            (school_a, student_a2, ai_generation_a2_published),
         )
         ai_content_a2_published = cur.fetchone()[0]
         _walk_to_published(cur, ai_content_a2_published, owner_a_user)
