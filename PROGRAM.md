@@ -16,6 +16,18 @@ rules are automatic for `fullstack-ai-engineer` and `staff-reviewer`. The one re
 safety gate is the RLS/tenant-isolation proof — "Hello School": prove School A cannot read
 School B's data. See `CLAUDE.md` for the full rule set.
 
+**2026-07-20 decision — phases are gated, not calendar-blocked:** a phase's BUILD list is
+the *target*, not a checklist that must be 100% ticked before the next phase can start.
+What actually blocks progression to the next phase is its one named trust-critical gate
+item — for Phase 0→1 that is specifically **the RLS/tenant-isolation proof**, nothing
+broader. Once that gate is genuinely passed (evidence, not a claim — see Phase 0's status
+below), later-phase BUILD work is allowed to start even if earlier, non-gating items on
+the current phase's list are still open or being refined. This is why AI-gateway work
+(Phase 1's headline item) started the same week as Phase 0, and it's the intended
+operating model going forward, not drift to be corrected. The weeks-1-2/weeks-3-5-style
+calendar below is now a **rough sequencing guide, not a hard per-phase deadline** — the
+gate is the deadline; the calendar is a pace check.
+
 ---
 
 ## What the sprint buys you
@@ -29,6 +41,17 @@ dies because it had no slack when the unexpected arrived — and the unexpected 
 
 **And it pulls the Migration Agent to mid-September**, which means the demo video exists
 *before* the October–November buying season, not after it.
+
+**Pace check (2026-07-21):** Phase 0's gate (RLS/tenant-isolation, behaviorally proven —
+see Phase 0 status below) cleared on day 2 of a 10-day, 120h phase, and Phase 1's
+headline item (the AI gateway — sync path, batch path, call logging) is already built and
+merged. That is ahead of the calendar this document originally laid out. Per the
+2026-07-20 gate decision above, the response to running ahead is **not** to relax hours or
+pull dates forward speculatively — it's to keep banking the lead as buffer, the same way
+the sprint's +160h already bought buffer instead of scope. If this pace holds through
+Phase 2 (the Migration Agent, the actual make-or-break item), the mid-September target
+gets safer, not earlier — don't rewrite it until Phase 2 itself is gated through. The
+outer commitments (v1.00 code-complete 6 Nov, live Jan 2027) are unchanged.
 
 ---
 
@@ -88,6 +111,38 @@ fire vs. a subagent?
 
 **🏁 SHIP:** "Hello School" — two schools, deployed, and you can *prove* neither sees the other.
 
+**✅ STATUS (verified 2026-07-21 — gate PASSED, phase substantially complete):**
+- **RLS/tenant-isolation gate: PASSED, behaviorally, not just structurally.**
+  Migration `20260718120600_rls_coverage_test.sql` proves RLS *structure* (every table
+  forced/enabled, no wide-open policy, `anon` has no grants). `supabase/tests/test_rls_isolation.py`
+  — 98 tests, all passing against a real cloud Supabase project via real impersonated
+  sessions — proves the *behavior*: School A genuinely cannot read/insert/update/link
+  School B's data, and a guardian can't see another family's child within the same
+  school. This is the "Hello School" ship target, done for real.
+- **Synthetic school generator: done, run, adversarially reviewed.** `supabase/seed/generate_synthetic_schools.py`
+  built two schools (Ashcombe Grange ~900 students, clean/control; Meridian International
+  ~500 students, 12 years of deliberate mess across 3 legacy systems) and has actually been
+  run against cloud dev — not just written. `staff-reviewer` found a real cross-seed
+  row-count/orphan bug, it was fixed, and the fix was independently re-verified
+  ("SAFE TO TRUST AS ROUTINE TOOL"). Total ~1,400 students matches this document's target.
+- **Three environments: dev + staging genuinely live, production intentionally deferred.**
+  `ci.yml` is green on real GitHub Actions (local Supabase stack, all migrations, full RLS
+  suite). `backup-dev.yml` and `backup-staging.yml` have real successful triggered runs
+  (dump/restore/verify against real cloud projects, not just scaffolded YAML).
+  `backup-production.yml` / the `prod` option on `deploy-migrations.yml` fail cleanly at
+  the "secret not set" guard by design — see ADR-005 — that is the intended state, not a
+  gap, until a production Supabase project is created near the first real pilot.
+- **Repo/CLAUDE.md/agents/skills:** `CLAUDE.md` is 124 lines (<200 ✓). The six agents all
+  exist (`codebase-explorer`, `fullstack-ai-engineer`, `product-designer`,
+  `product-manager`, `program-director`, `staff-reviewer`). `rls-policy-pattern` and
+  `supabase-migration-pattern` skills exist and are in active use.
+- **Genuinely open from this phase's original list:** the `ai-gateway-call` skill named
+  above was never written as a standalone Skill — the gateway itself (Phase 1 work,
+  below) was built directly instead, with its call-path rules enforced by eslint rather
+  than documented as a Skill. Worth a deliberate call, not silent: write the Skill
+  retroactively, or decide the eslint rule + code comments are sufficient documentation
+  and drop it from the list.
+
 ---
 
 ## PHASE 1 — The Record Spine + AI Gateway · Weeks 3–5 (3–21 Aug) · 180h
@@ -102,6 +157,28 @@ fire vs. a subagent?
 of 1,400 report cards with and without it.** · When do you use the Batch API? · How does
 tool use let the migration agent write to Postgres? · **Why one gateway — what breaks
 without it?** · Show me the evals harness and how you'd test a different provider with it.
+
+**✅ STATUS (verified 2026-07-21 — started ahead of its calendar slot, per the gate
+decision above):**
+- **Record spine core tables: done.** `schools`, `students`, `guardians`,
+  `student_guardians`, `staff`, `classes`, `enrolments`, `memberships`, `invites` all
+  exist, RLS-covered, and are what the synthetic generator and RLS suite already run
+  against (Phase 0's ship target used this schema directly).
+- **AI gateway: sync and batch paths both built and merged** (`lib/ai/`) —
+  `gateway.ts`'s synchronous `ai.run(task, input)` path with idempotency keys for retry
+  safety, plus `scheduleBatchRun`/`submitBatch`/`ingestBatch` for the Batch API path,
+  anchored by the new `ai_batch_runs` table (RLS-verified tenant scope). The
+  service-role/user-session split (`db.ts` vs. the calling user's own client) is
+  eslint-enforced, not just commented.
+- **Prompt store: done.** `prompts` table exists and versioned, with an initial seed
+  (`20260718120700_seed_prompts.sql`).
+- **AI call log: exists as schema** (`ai_generations`, `ai_content`) but **not yet
+  confirmed logging model/tokens/cost/latency/human-corrected on every real call** —
+  worth a specific check before calling this item done, not just the table's existence.
+- **Genuinely not started: the evals harness** (20+ real examples, known-good answers).
+  No trace of one in the repo yet. This is the item most likely to actually gate Phase
+  1→2 for real, since the Migration Agent (Phase 2) will lean on it to judge model/prompt
+  changes — worth prioritizing over further gateway polish.
 
 **🏁 SHIP:** Spine live. Gateway live. Every AI call logged **with its cost**.
 
