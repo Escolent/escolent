@@ -25,6 +25,21 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
+// Every route in this app reads the caller's session (cookies) per request —
+// there is no page that makes sense to statically prerender. Set explicitly
+// on the root layout so it cascades everywhere, rather than relying on
+// Next's own dynamic-API auto-detection during the build's static-generation
+// attempt: that detection depends on actually reaching a call to cookies()
+// during prerendering, and lib/supabase/server.ts's createClient() throws
+// its own "SUPABASE_URL/SUPABASE_ANON_KEY must both be set" guard BEFORE
+// calling cookies() -- which only surfaces when those env vars are genuinely
+// unset (e.g. a CI runner with no .env.local), short-circuiting Next's
+// detection and turning what should be "this route is dynamic" into a hard
+// build failure instead. Confirmed against the vendored Next 16 docs
+// (`dynamic`/`force-dynamic` is still valid in this project's caching model
+// -- Cache Components is not enabled in next.config.ts).
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
