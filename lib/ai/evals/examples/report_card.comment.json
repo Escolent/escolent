@@ -1,0 +1,298 @@
+[
+  {
+    "id": "ashcombe-001",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Brian Perez",
+      "subject": "Homeroom",
+      "teacher_notes": "Consistently completes homework on time and to a high standard. Volunteers answers often and helps classmates who are stuck."
+    },
+    "must_mention": [
+      "completes homework reliably",
+      "helps classmates who are stuck"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-002",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Kelly Reed",
+      "subject": "Homeroom",
+      "teacher_notes": "Missed the first three weeks of term due to a family relocation but has caught up quickly, especially with written work."
+    },
+    "must_mention": [
+      "caught up after a late start to term",
+      "strong written work"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-003",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Mark Ramirez",
+      "subject": "Homeroom",
+      "teacher_notes": "Quiet during class discussions but written work shows real depth of thought. Needs encouragement to speak up more."
+    },
+    "must_mention": [
+      "quiet or reserved in discussion",
+      "thoughtful written work"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-004",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Stephen Rogers",
+      "subject": "Homeroom",
+      "teacher_notes": "Struggles to stay focused during independent work but does excellent group projects -- a natural collaborator."
+    },
+    "must_mention": [
+      "focus difficulties working alone",
+      "strong in group work"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-005",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Carrie Johnson",
+      "subject": "Homeroom",
+      "teacher_notes": "Has made noticeable progress with reading fluency this term after extra practice sessions twice a week."
+    },
+    "must_mention": [
+      "improved reading fluency",
+      "attended extra practice sessions"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-006",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Michael Jackson",
+      "subject": "Homeroom",
+      "teacher_notes": "Excellent effort every lesson, though results don't always reflect the work put in. Never gives up on a hard problem."
+    },
+    "must_mention": [
+      "strong effort",
+      "perseveres on difficult problems"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-007",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Jessica Owen",
+      "subject": "0000-00-00",
+      "teacher_notes": "Often arrives without homework done, though class participation is enthusiastic and ideas are always interesting."
+    },
+    "must_mention": [
+      "inconsistent homework completion",
+      "enthusiastic participation"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-008",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Joseph Russell",
+      "subject": "Homeroom",
+      "teacher_notes": "A natural leader during group activities, organizing peers well. Written work could use more detail and examples."
+    },
+    "must_mention": [
+      "leads group activities well",
+      "written work needs more detail"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-009",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Holly Miller",
+      "subject": "Homeroom",
+      "teacher_notes": "Recovering well after a long absence for medical reasons -- attitude has stayed positive throughout."
+    },
+    "must_mention": [
+      "returning from a long absence",
+      "positive attitude"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-010",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Mark Turner",
+      "subject": "Homeroom",
+      "teacher_notes": "Very neat and organized, keeps a tidy notebook, but rarely attempts the harder extension questions."
+    },
+    "must_mention": [
+      "organized, tidy work habits",
+      "avoids challenging extension work"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-011",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Shannon Mathews",
+      "subject": "Homeroom",
+      "teacher_notes": "New to the school this term and settling in well, already making friends and asking good questions in class."
+    },
+    "must_mention": [
+      "new to the school, settling in",
+      "asks good questions"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "ashcombe-012",
+    "school": "Ashcombe Grange School",
+    "input": {
+      "student_name": "Charles Krause",
+      "subject": "Homeroom",
+      "teacher_notes": "Talkative and occasionally disruptive, but genuinely curious -- asks 'why' more than any other student in the class."
+    },
+    "must_mention": [
+      "occasionally disruptive",
+      "genuine curiosity"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-001",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "WILLIAM PETERSON",
+      "subject": "Homeroom",
+      "teacher_notes": "Has grown in confidence presenting to the class, a big change from the shy start of the year."
+    },
+    "must_mention": [
+      "grown in confidence presenting",
+      "was shy earlier in the year"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-002",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Kevin Pham",
+      "subject": "Homeroom",
+      "teacher_notes": "Consistently the first to finish set work and often asks for something more challenging to do."
+    },
+    "must_mention": [
+      "finishes work quickly",
+      "asks for extra challenge"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-003",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Andrea Baker",
+      "subject": "Homeroom",
+      "teacher_notes": "Not a first-language speaker here, but vocabulary and confidence have improved noticeably since the last report."
+    },
+    "must_mention": [
+      "a language learner",
+      "improved vocabulary and confidence"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-004",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "  Margaret   Brown  ",
+      "subject": "0000-00-00",
+      "teacher_notes": "Perfectionist tendencies mean simple mistakes cause real frustration -- reassurance helps a lot in the moment."
+    },
+    "must_mention": [
+      "perfectionist tendencies",
+      "responds well to reassurance"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-005",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Leslie Keller",
+      "subject": "Homeroom",
+      "teacher_notes": "Has taken on a peer-mentoring role this term, patiently helping a struggling classmate catch up."
+    },
+    "must_mention": [
+      "peer mentoring role",
+      "supports a struggling classmate"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-006",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Jim Hernandez",
+      "subject": "Homeroom",
+      "teacher_notes": "Attendance has been patchy this term; on the days present, engagement and effort are genuinely strong."
+    },
+    "must_mention": [
+      "patchy attendance",
+      "strong engagement when present"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-007",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Steven Allen",
+      "subject": "Homeroom",
+      "teacher_notes": "Handwriting remains difficult to read, though the ideas behind the work are consistently strong and original."
+    },
+    "must_mention": [
+      "handwriting is hard to read",
+      "original, strong ideas"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-008",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "kimberly burton",
+      "subject": "Homeroom",
+      "teacher_notes": "Has settled a long-running disagreement with a classmate this term and now works with them productively."
+    },
+    "must_mention": [
+      "resolved a conflict with a classmate",
+      "now collaborates productively"
+    ],
+    "max_words": 80
+  },
+  {
+    "id": "meridian-null-subject-fallback",
+    "school": "Meridian International Academy",
+    "input": {
+      "student_name": "Synthetic Fixture-Student",
+      "subject": "Homeroom",
+      "teacher_notes": "Asks thoughtful questions and is beginning to explain personal reasoning out loud with much more confidence."
+    },
+    "must_mention": [
+      "asks thoughtful questions",
+      "explains reasoning more confidently"
+    ],
+    "max_words": 80,
+    "synthetic": true,
+    "note": "Hand-built, not pulled from the database -- neither synthetic school had a real class with subject IS NULL as of 2026-07-22. Exercises the same classes.subject || classes.name || 'General' fallback generateReport() uses, just with a fabricated student/class rather than a real enrolment."
+  }
+]

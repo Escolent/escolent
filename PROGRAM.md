@@ -175,10 +175,23 @@ decision above):**
 - **AI call log: exists as schema** (`ai_generations`, `ai_content`) but **not yet
   confirmed logging model/tokens/cost/latency/human-corrected on every real call** —
   worth a specific check before calling this item done, not just the table's existence.
-- **Genuinely not started: the evals harness** (20+ real examples, known-good answers).
-  No trace of one in the repo yet. This is the item most likely to actually gate Phase
-  1→2 for real, since the Migration Agent (Phase 2) will lean on it to judge model/prompt
-  changes — worth prioritizing over further gateway polish.
+- **Evals harness: built (2026-07-22), not yet run for real.** `lib/ai/evals/` —
+  21 examples for `report_card.comment`: 20 pulled from real active enrolments in
+  Ashcombe Grange/Meridian International (`supabase/seed/export_eval_examples.py`,
+  read-only, same discipline as `generate_synthetic_schools.py`), plus 1 hand-built
+  example covering the `classes.subject IS NULL` fallback path, since neither
+  synthetic school currently has a class with a null subject — an Architect decision,
+  clearly tagged `"synthetic": true` in the fixture rather than silently blended in.
+  Grading is a two-tier hybrid: a zero-cost Tier 1 deterministic hard gate (word count,
+  a fabricated-number heuristic, refusal markers, unrendered templates, student-name
+  presence) and a Tier 2 rubric judge — **Sonnet, not Haiku**, deliberately, so the
+  judge doesn't share the Haiku generator's own blind spots — scoring
+  groundedness/warmth/specificity/tone, pass = every axis ≥4/5.
+  `lib/ai/evals/run.test.ts` proves the runner's own logic against a fake Provider —
+  zero API spend, same pattern as `gateway.test.ts` — before any real token is spent.
+  Genuinely not yet done: an actual run against the live Anthropic API (still blocked
+  on credit) to get a real baseline pass rate; the current 80%-of-examples threshold is
+  a placeholder, to be tightened once that first real run exists.
 
 **🏁 SHIP:** Spine live. Gateway live. Every AI call logged **with its cost**.
 
