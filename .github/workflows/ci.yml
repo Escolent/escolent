@@ -101,7 +101,7 @@ jobs:
       - run: npm run test
 
   web:
-    name: Web (lint, typecheck, build)
+    name: Web (lint, typecheck, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -133,6 +133,14 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # Pure-function unit tests for the migration agent's rule-based
+      # confidence engine (web/lib/import/*.test.ts) -- zero database, zero
+      # AI spend (this whole feature is 100% rule-based on purpose). What
+      # this does NOT prove: the RLS-gated INSERT/UPDATE paths in
+      # import/**/actions.ts actually behave under real Postgres policies --
+      # that's supabase/tests/test_rls_isolation.py's job (the `schema` job
+      # above), not this one.
+      - run: npm run test
       # `next build` (aliased to `--webpack` in package.json -- see
       # next.config.ts's comment on vercel/next.js#82945, an open Turbopack
       # bug that breaks resolving lib/ai's NodeNext-style `./foo.js` imports

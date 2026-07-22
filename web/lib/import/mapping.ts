@@ -1,0 +1,53 @@
+// Small, pure helpers for the mapping step (`/import/[batchId]/map`) — kept
+// separate from the Server Action itself so they can be unit-tested without
+// a database.
+import { STUDENT_TARGET_FIELDS, type MappedStudentRow, type StudentTargetField } from "./confidence";
+
+/** A defaultValue guess for the mapping dropdown — if a CSV header is
+ * literally (up to case/punctuation) one of the `students` target field
+ * names, pre-select it rather than making a human re-pick something
+ * obvious. This is exactly what happens for `export_students_csv.py`'s own
+ * output (its headers ARE the target field names), and costs nothing when
+ * it doesn't match (falls back to "Don't import this column"). */
+export function guessTargetField(header: string): StudentTargetField | "" {
+  const normalized = header.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const match = STUDENT_TARGET_FIELDS.find((f) => f === normalized);
+  return match ?? "";
+}
+
+/**
+ * Builds one row's `mapped` object from its raw CSV cells plus the
+ * header -> target-field mapping chosen on the mapping screen.
+ *
+ * `source_system` fallback (explicitly called out in the build spec): if
+ * the CSV itself supplies a per-row source_system value, that value wins —
+ * a real legacy export can genuinely contain rows from more than one
+ * upstream system (e.g. a merged file). The batch-level "where is this
+ * file from?" field the user typed at upload time is only a DEFAULT for
+ * rows where the file itself left that column blank or unmapped.
+ */
+export function buildMappedRow(
+  raw: Record<string, string>,
+  headerToTarget: Partial<Record<string, StudentTargetField | "">>,
+  batchSourceSystem: string,
+): MappedStudentRow {
+  const mapped: MappedStudentRow = {};
+  for (const [header, target] of Object.entries(headerToTarget)) {
+    if (!target) continue;
+    mapped[target] = raw[header] ?? "";
+  }
+  if (!mapped.source_system || mapped.source_system.trim() === "") {
+    mapped.source_system = batchSourceSystem;
+  }
+  return mapped;
+}
+
+/** Empty-string -> null, matching what a real column should hold ("this
+ * cell was blank" is NULL, not the empty string) — used at INSERT time for
+ * every optional `students` column. Deliberately does NOT trim: only
+ * first_name/last_name get a disclosed auto-trim (confidence.ts); every
+ * other field is stored exactly as mapped, blank-or-not. */
+export function toNullable(value: string | undefined): string | null {
+  if (value === undefined) return null;
+  return value.trim() === "" ? null : value;
+}

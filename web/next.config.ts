@@ -53,6 +53,20 @@ const nextConfig: NextConfig = {
     extensionAlias: {
       ".js": [".ts", ".tsx", ".js"],
     },
+    // Next's own default Server Action body cap is 1MB (framework-level,
+    // not a Supabase/Cloud Run limit) — comfortably under a real school's
+    // CSV export (a few thousand rows across 9 columns). Caught by
+    // adversarial review, not discovered from a real school's upload: the
+    // 517-row demo file fits under 1MB, so this was invisible until someone
+    // asked "what happens at 2,000 students?" Raised to 10mb (generous
+    // headroom over a multi-thousand-row export); `web/app/(app)/import/
+    // actions.ts`'s `createImportBatch` also checks `file.size` explicitly
+    // and returns a friendly error well below this ceiling, so a
+    // genuinely-too-large file gets plain-English copy, never a raw
+    // framework rejection the user can't act on.
+    serverActions: {
+      bodySizeLimit: "10mb",
+    },
   },
 };
 

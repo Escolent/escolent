@@ -13,6 +13,7 @@ const LINKS: { href: string; label: string; exact: boolean }[] = [
   { href: "/dashboard", label: "Dashboard", exact: true },
   { href: "/classes", label: "Classes", exact: false },
   { href: "/students", label: "Students", exact: false },
+  { href: "/import", label: "Import students", exact: false },
 ];
 
 export function SidebarNav({ canInvite }: { canInvite: boolean }): ReactNode {

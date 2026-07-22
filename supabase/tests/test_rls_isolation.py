@@ -1041,3 +1041,127 @@ def test_service_role_equivalent_connection_can_write_via_log_event(conn, seed: 
             assert cur.fetchone()[0] == 1
         finally:
             cur.execute("rollback to savepoint log_event_probe")
+
+
+# ---------------------------------------------------------------------------
+# 8. import_batches / import_rows / external_id_map -- within-school
+#    staff-vs-guardian denial, and DELETE-policy coverage. These three
+#    tables previously only had cross-tenant SELECT/INSERT/UPDATE proven
+#    (see the file header and this suite's own SCHOOL_SCOPED_TABLES /
+#    UPDATABLE_TABLES loops above) -- the migration-agent import feature
+#    (web/app/(app)/import/**) is the first real bulk-write surface to touch
+#    these tables, so this is the natural moment to close that gap.
+# ---------------------------------------------------------------------------
+
+IMPORT_TABLES = ["import_batches", "import_rows", "external_id_map"]
+
+
+def _seed_import_fixture(conn, seed: Seed) -> tuple[UUID, UUID, UUID]:
+    """Creates one fresh import_batches row + one import_rows row + one
+    external_id_map row, all scoped to School A, via a LEGITIMATE staff
+    insert (act() as staff_a_user, the real 'staff' role -- not the owner
+    used elsewhere in this file for cross-tenant probes). Everything here
+    happens inside the CALLING test's own savepoint (see `_test_savepoint`),
+    so teardown discards it along with anything else the test did -- this
+    fixture does not persist across tests and needs no cleanup of its own.
+    Returns (batch_id, row_id, map_id)."""
+    batch_row = act(
+        conn, seed.staff_a_user,
+        "insert into public.import_batches (school_id, source_system) "
+        "values (%s, 'guardian_denial_probe') returning id",
+        (seed.school_a,),
+    )
+    batch_id = batch_row[0][0]
+    row_row = act(
+        conn, seed.staff_a_user,
+        "insert into public.import_rows (school_id, batch_id, raw) values (%s, %s, '{}'::jsonb) returning id",
+        (seed.school_a, batch_id),
+    )
+    row_id = row_row[0][0]
+    map_row = act(
+        conn, seed.staff_a_user,
+        "insert into public.external_id_map (school_id, entity_table, entity_id, source_system, external_id) "
+        "values (%s, 'students', %s, 'guardian_denial_probe', %s) returning id",
+        (seed.school_a, seed.student_a1, f"guardian-denial-{uuid4()}"),
+    )
+    map_id = map_row[0][0]
+    return batch_id, row_id, map_id
+
+
+def _import_table_target_id(table: str, batch_id: UUID, row_id: UUID, map_id: UUID) -> UUID:
+    return {"import_batches": batch_id, "import_rows": row_id, "external_id_map": map_id}[table]
+
+
+def _guardian_insert_stmt(table: str, seed: Seed, batch_id: UUID):
+    """A legitimate-shaped (same-school, real FK targets) INSERT attempt for
+    `table`, issued as a guardian -- isolates "wrong ROLE" as the only thing
+    under test, exactly like this file's existing cross-tenant probes
+    isolate "wrong SCHOOL" (see `_cross_tenant_insert`'s own comment)."""
+    if table == "import_batches":
+        return (
+            "insert into public.import_batches (school_id, source_system) values (%s, 'guardian_probe')",
+            (seed.school_a,),
+        )
+    if table == "import_rows":
+        return (
+            "insert into public.import_rows (school_id, batch_id, raw) values (%s, %s, '{}'::jsonb)",
+            (seed.school_a, batch_id),
+        )
+    if table == "external_id_map":
+        return (
+            "insert into public.external_id_map (school_id, entity_table, entity_id, source_system, external_id) "
+            "values (%s, 'students', %s, 'guardian_probe', %s)",
+            (seed.school_a, seed.student_a1, f"guardian-probe-{uuid4()}"),
+        )
+    raise AssertionError(f"no guardian-insert payload defined for {table}")
+
+
+@pytest.mark.parametrize("table", IMPORT_TABLES)
+def test_guardian_cannot_select_import_tables_same_school(conn, seed: Seed, table: str):
+    batch_id, row_id, map_id = _seed_import_fixture(conn, seed)
+    target_id = _import_table_target_id(table, batch_id, row_id, map_id)
+    query = sql.SQL("select id from public.{} where id = %s").format(sql.Identifier(table))
+    rows = act(conn, seed.guardian_a1_user, query, (target_id,))
+    assert rows == [], f"Guardian could SELECT a same-school row from {table} -- its policy is staff-only"
+
+
+@pytest.mark.parametrize("table", IMPORT_TABLES)
+def test_guardian_cannot_insert_import_tables_same_school(conn, seed: Seed, table: str):
+    batch_id, _row_id, _map_id = _seed_import_fixture(conn, seed)
+    stmt, params = _guardian_insert_stmt(table, seed, batch_id)
+    with pytest.raises(psycopg.Error):
+        act(conn, seed.guardian_a1_user, stmt, params, fetch=False)
+
+
+@pytest.mark.parametrize("table", IMPORT_TABLES)
+def test_guardian_cannot_update_import_tables_same_school(conn, seed: Seed, table: str):
+    batch_id, row_id, map_id = _seed_import_fixture(conn, seed)
+    target_id = _import_table_target_id(table, batch_id, row_id, map_id)
+    query = sql.SQL("update public.{} set id = id where id = %s").format(sql.Identifier(table))
+    affected = act(conn, seed.guardian_a1_user, query, (target_id,), fetch=False)
+    assert affected == 0, f"Guardian updated a same-school row in {table} -- its policy is staff-only"
+
+
+@pytest.mark.parametrize("table", IMPORT_TABLES)
+def test_guardian_cannot_delete_import_tables_same_school(conn, seed: Seed, table: str):
+    batch_id, row_id, map_id = _seed_import_fixture(conn, seed)
+    target_id = _import_table_target_id(table, batch_id, row_id, map_id)
+    query = sql.SQL("delete from public.{} where id = %s").format(sql.Identifier(table))
+    affected = act(conn, seed.guardian_a1_user, query, (target_id,), fetch=False)
+    assert affected == 0, f"Guardian deleted a same-school row in {table} -- its policy is staff-only"
+
+
+@pytest.mark.parametrize("table", IMPORT_TABLES)
+def test_staff_can_delete_import_tables_same_school(conn, seed: Seed, table: str):
+    """The positive control the three denial tests above need: RLS with NO
+    delete policy at all denies every DELETE identically to a guardian being
+    correctly rejected by a staff-only policy -- without this test, a
+    silently-missing DELETE policy on these tables would read as a PASS
+    above. This is the actual assertion that a delete policy exists and
+    that a legitimate 'staff' role member (not just an owner/admin) can use
+    it."""
+    batch_id, row_id, map_id = _seed_import_fixture(conn, seed)
+    target_id = _import_table_target_id(table, batch_id, row_id, map_id)
+    query = sql.SQL("delete from public.{} where id = %s").format(sql.Identifier(table))
+    affected = act(conn, seed.staff_a_user, query, (target_id,), fetch=False)
+    assert affected == 1, f"Staff could not delete their own school's row in {table}"
