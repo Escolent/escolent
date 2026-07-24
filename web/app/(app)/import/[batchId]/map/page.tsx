@@ -6,8 +6,22 @@ import { cn } from "@/lib/utils";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC } from "@/lib/styles";
 import { REQUIRED_TARGET_FIELDS, STUDENT_TARGET_FIELDS } from "@/lib/import/confidence";
 import { FIELD_LABELS } from "@/lib/import/field-labels";
-import { guessTargetField } from "@/lib/import/mapping";
+import { createRuleBasedMappingProposer, type MappingProposal } from "@/lib/import/mapping-proposer";
 import { submitMapping } from "./actions";
+
+// The rule-based proposer is today's only MappingProposer implementation —
+// zero AI spend, all three tiers (exact/alias/fuzzy) rule-based. A future
+// LLM-assisted proposer (not built yet, see mapping-proposer.ts's header
+// comment) would be constructed and injected here instead; nothing else on
+// this page would need to change.
+const proposer = createRuleBasedMappingProposer();
+
+// Only a proposal at least this confident pre-selects the dropdown — exact
+// and alias matches always clear it (1.0 / 0.9); a fuzzy match only does
+// when it's a very close typo. Below this, the hint still renders but the
+// dropdown stays on "Don't import this column" so a shaky guess is never
+// silently pre-applied.
+const AUTO_SELECT_THRESHOLD = 0.85;
 
 interface BatchRow {
   id: string;
@@ -74,6 +88,16 @@ export default async function MapImportPage({
 
   const headers = sample ? Object.keys(sample.raw) : [];
 
+  // Resolved once, up front — the page is already an async Server
+  // Component, so this is a plain await, not a new async boundary.
+  // sampleValues is always [] today (Tier 4/value-signal isn't built yet;
+  // see mapping-proposer.ts) but the call site already matches the shape a
+  // future proposer (rule-based or LLM) needs, so wiring that in later
+  // touches no call site, only which proposer is constructed above.
+  const proposalsByHeader: MappingProposal[][] = await Promise.all(
+    headers.map((header) => proposer.proposeMapping(header, [], STUDENT_TARGET_FIELDS)),
+  );
+
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <div>
@@ -106,23 +130,31 @@ export default async function MapImportPage({
 
           <div className="flex flex-col divide-y divide-border">
             {headers.map((header, index) => {
-              const guess = guessTargetField(header);
+              const top = proposalsByHeader[index][0] as MappingProposal | undefined;
+              const guess = top && top.confidence >= AUTO_SELECT_THRESHOLD ? top.targetField : "";
               return (
-                <div key={header} className="flex items-center justify-between gap-4 py-3">
-                  <input type="hidden" name={`header_${index}`} value={header} />
-                  <span className="font-mono text-sm text-foreground">{header}</span>
-                  <select
-                    name={`target_${index}`}
-                    defaultValue={guess}
-                    className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                  >
-                    <option value="">Don&apos;t import this column</option>
-                    {STUDENT_TARGET_FIELDS.map((f) => (
-                      <option key={f} value={f}>
-                        {FIELD_LABELS[f]}
-                      </option>
-                    ))}
-                  </select>
+                <div key={header} className="flex flex-col gap-1 py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <input type="hidden" name={`header_${index}`} value={header} />
+                    <span className="font-mono text-sm text-foreground">{header}</span>
+                    <select
+                      name={`target_${index}`}
+                      defaultValue={guess}
+                      className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
+                    >
+                      <option value="">Don&apos;t import this column</option>
+                      {STUDENT_TARGET_FIELDS.map((f) => (
+                        <option key={f} value={f}>
+                          {FIELD_LABELS[f]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {top && (
+                    <p className="text-right text-xs text-subtle">
+                      Guessed {FIELD_LABELS[top.targetField]} — {top.rationale}
+                    </p>
+                  )}
                 </div>
               );
             })}

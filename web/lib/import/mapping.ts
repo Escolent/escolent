@@ -3,14 +3,30 @@
 // a database.
 import { STUDENT_TARGET_FIELDS, type MappedStudentRow, type StudentTargetField } from "./confidence";
 
+/** trim -> lowercase -> collapse every run of non-alphanumeric characters
+ * into a single "_". Shared by every tier of column-header matching
+ * (mapping-proposer.ts's exact/alias/fuzzy tiers all start from this same
+ * normalized shape) so "First Name", "first-name", and "FIRST_NAME" are
+ * always the same string by the time any tier looks at them. */
+export function normalizeHeader(header: string): string {
+  return header.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+}
+
 /** A defaultValue guess for the mapping dropdown — if a CSV header is
  * literally (up to case/punctuation) one of the `students` target field
  * names, pre-select it rather than making a human re-pick something
  * obvious. This is exactly what happens for `export_students_csv.py`'s own
  * output (its headers ARE the target field names), and costs nothing when
- * it doesn't match (falls back to "Don't import this column"). */
+ * it doesn't match (falls back to "Don't import this column").
+ *
+ * This is Tier 1 (exact match) only — kept as its own pure primitive,
+ * unchanged in behavior, because `mapping-proposer.ts`'s tiered proposer
+ * calls this directly rather than duplicating it. Every existing test of
+ * this function (including a non-matching header like "homeroom teacher"
+ * correctly returning "") stays valid: alias/fuzzy matching lives entirely
+ * in the proposer, not here. */
 export function guessTargetField(header: string): StudentTargetField | "" {
-  const normalized = header.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const normalized = normalizeHeader(header);
   const match = STUDENT_TARGET_FIELDS.find((f) => f === normalized);
   return match ?? "";
 }
