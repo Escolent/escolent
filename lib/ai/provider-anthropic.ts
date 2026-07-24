@@ -19,23 +19,46 @@ function extractText(content: Anthropic.ContentBlock[]): string {
     .join('');
 }
 
+/**
+ * Resolves this path's ONLY `thinking` decision — model-gated, never unconditional,
+ * because the two models this gateway ever calls behave differently when the field
+ * is left unset entirely:
+ *
+ *   - Haiku 4.5 is an older-tier model for thinking purposes: it only ever thinks
+ *     via the explicit opt-in `{type: 'enabled', budget_tokens}`. Omitting `thinking`
+ *     is exactly equivalent to no thinking at all — confirmed against the current
+ *     Anthropic model reference, not guessed. Today's Haiku path (the default model
+ *     on this gateway) has always relied on that and needs no change.
+ *   - Sonnet 5 (the `ctx.model` upgrade path) is NOT the same: it defaults to
+ *     ADAPTIVE thinking when `thinking` is left unset — extra latency, extra output
+ *     tokens (thinking blocks), extra cost, none of it opted into. Explicitly
+ *     disabling it here is what keeps the Sonnet-5 upgrade path from silently
+ *     changing this gateway's cost/latency profile the moment it's actually used,
+ *     rather than only on some later day someone happens to notice the bill.
+ *
+ * `{type: 'disabled'}` is confirmed valid against the installed SDK version
+ * (@anthropic-ai/sdk 0.70.1, whose ThinkingConfigParam union is exactly
+ * `ThinkingConfigEnabled | ThinkingConfigDisabled` — checked directly in
+ * node_modules, not assumed) — re-verify this comment if the SDK is ever upgraded to
+ * a version whose types include an `adaptive` variant, since that would be the more
+ * accurate way to express "explicitly not adaptive" if the API ever stops accepting
+ * `disabled` as a synonym for it.
+ */
+function thinkingFor(model: CompleteParams['model']): Anthropic.ThinkingConfigParam | undefined {
+  return model === 'claude-sonnet-5' ? { type: 'disabled' } : undefined;
+}
+
 export function createAnthropicProvider(client: Anthropic = new Anthropic()): Provider {
   return {
     async complete(p: CompleteParams): Promise<CompleteResult> {
       // Non-streaming — plan C3 step 5's own stated reasoning ("response sizes here
-      // are small"). No `thinking` field is passed. Flagged deliberately, not
-      // guessed: Haiku 4.5 (the default model on this path) is not documented as an
-      // adaptive-thinking model, and passing an unsupported thinking config can 400;
-      // omitting the field entirely is always valid since it's optional. If the
-      // Sonnet-5 upgrade path (ctx.model) is later found to need thinking explicitly
-      // disabled or configured, that must be gated on `p.model === 'claude-sonnet-5'`
-      // specifically — never applied unconditionally, since Haiku 4.5 may reject it.
-      // Verify against the installed SDK version before changing this.
+      // are small").
       const response = await client.messages.create({
         model: p.model,
         max_tokens: p.maxTokens,
         system: p.system,
         messages: [{ role: 'user', content: p.user }],
+        thinking: thinkingFor(p.model),
       });
 
       return {
