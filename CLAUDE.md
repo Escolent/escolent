@@ -13,10 +13,13 @@ The name reads as *school* (escol-) + a quiet, serious ending. Category, said ou
 
 ## Who we are
 
-We are building **Escolent**: an AI-native, all-in-one system for fee-paying
-independent, private and international schools — SIS, gradebook, attendance,
-admissions, billing, parent comms, LMS and compliance reporting, in one product,
-with one login and one published price.
+We are building **Escolent**: an AI-native, all-in-one system for **every school and
+university in the world — earning our way there deliberately.** We start with
+fee-paying independent, private and international schools (beachhead: South Africa,
+and in parallel, Francophone Africa — DECISIONS.md ADR-004/007), one login, one
+published price. SIS, gradebook, attendance, admissions, billing, parent comms and
+compliance reporting are the record spine every school needs — the LMS, not the
+record spine, is the primary long-run differentiator (DECISIONS.md ADR-008).
 
 **Founder / Architect / Director:** Tychique Lesambo (the human — referred to as "the Architect").
 The Architect makes every final decision. Agents advise, build, and challenge. They do not decide.
@@ -97,6 +100,11 @@ assignments/submissions (LMS-lite) + Google Classroom sync.
 
 OUT (say so publicly on the roadmap, don't pretend): full LMS authoring, timetabling engine,
 adaptive learning, AI tutor, deep finance/HR/wellbeing.
+
+**Built vs. designed, stated precisely wherever the product is described:** the
+teacher-approval mechanic on AI-generated content (non-negotiable #2) is built today.
+The adaptive LMS / understanding-tracking layer that ADR-008 names as the long-run
+differentiator is designed, not built — deliberately OUT of v1, not forgotten.
 
 **Target: live in schools for the January 2027 academic year.**
 

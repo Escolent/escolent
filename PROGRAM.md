@@ -30,6 +30,88 @@ gate is the deadline; the calendar is a pace check.
 
 ---
 
+## Market sizing, growth model & pricing (locked 2026-07-24)
+
+**TAM / SAM / SOM** (see DECISIONS.md ADR-006/007 for the reasoning behind these
+numbers, not just the figures):
+
+- **TAM ~1.67B students globally** — every enrolled student, primary through tertiary,
+  public and private, worldwide. This is the ceiling behind "every school and
+  university in the world" — not a near-term target; see CLAUDE.md.
+- **SAM ~314M students** — the private/independent, fee-paying segment globally
+  (ADR-004's beachhead category, generalized worldwide — South Africa and, in parallel,
+  Francophone Africa per ADR-007 — not just one country). This is the segment Escolent
+  can actually sell into with today's product/GTM motion: one decision-maker who pays
+  fees and can sign in weeks.
+- **SOM target: 1% of SAM = 3.14M students by Year 6.** The plan-relevant number —
+  every phase in this document is built to serve schools inside this segment, not the
+  full TAM.
+
+**Illustrative 6-year growth model.** The two anchors above (SOM = 3.14M students,
+landing ARR ≈ $67.4M by Year 6) are locked. The year-by-year path below is a **derived,
+illustrative curve that reconciles to those two anchors** using the pricing below and a
+rising Standard/Advanced/Payments mix as trust and tenure build — it is NOT a
+session-original, independently-sourced figure for each year, and should be read that
+way. Schools/year assumes ~600 students/school average enrolment (roughly matching the
+synthetic schools' own range: Ashcombe ~900, Meridian ~500).
+
+| Year | Schools (~) | Students (~) | Blended ARPU/student/yr (~) | ARR (~) |
+|---|---|---|---|---|
+| Y1 | 25 | 16,000 | $8 | $0.13M |
+| Y2 | 130 | 80,000 | $10 | $0.8M |
+| Y3 | 400 | 250,000 | $13 | $3.3M |
+| Y4 | 1,000 | 630,000 | $16 | $10.1M |
+| Y5 | 2,500 | 1,570,000 | $19 | $29.8M |
+| Y6 | 5,000 | 3,140,000 | $21.46 | $67.4M |
+
+**Pricing (locked 2026-07-24):**
+
+- **Core — free.** Enrolment, basic attendance, basic gradebook. Deliberately excludes
+  the LMS — free is the top of funnel, not the product; conversion to Standard is the
+  point.
+- **Standard — $1/student/month.** Full SIS + LMS + attendance + gradebook + parent/
+  family comms.
+- **Advanced — $1.67/student/month.** Adds the understanding-tracking layer (ADR-008's
+  named differentiator), advanced analytics, admissions/enrolment management, and
+  extensible compliance automation.
+- **Payments — 1% of tuition collected.** Optional add-on across any tier — not
+  tier-gated.
+
+---
+
+## Known gaps (foundation/architecture audit, 2026-07-24)
+
+A same-day audit against the decisions above found:
+
+- **i18n — real, currently-unbuilt gap, now scoped.** No UI strings (`web/`, `landing/`)
+  or AI-prompt templates (the `prompts` table, `lib/ai/render.ts`) are
+  externalized/parameterized by language — confirmed by direct code read, not assumed.
+  This directly blocks the Francophone Africa beachhead (ADR-007) until built. Not yet
+  scheduled in any phase above — needs an explicit phase/slice before Francophone
+  go-to-market can begin for real, not just be declared.
+- **Billing/fee schema — nothing built yet; confirmed clean slate.** No table, route, or
+  payment-provider dependency exists anywhere in the repo today. Expected at this point
+  in the plan (Phase 4, Weeks 13–15) — flagged here only so the pricing lock above
+  (Standard/Advanced/Payments, currency- and provider-neutral by construction) is
+  designed into Phase 4's first schema, not retrofitted after a less-flexible version
+  ships.
+- **Compliance-reporting — infrastructure exists, feature doesn't; design stays
+  extensible.** `deleted_at` soft-deletes and the append-only, monthly-partitioned
+  `audit_events` log are real, already-built data-integrity infrastructure — but no
+  compliance-reporting feature (DSR export, retention policy, regulator-facing report)
+  exists yet, and none is scheduled in v1.00's IN list. The only POPIA/GDPR presence
+  today is marketing copy. Nothing to build now; keep the audit-log schema general
+  enough that a compliance-reporting feature can read it later without a redesign.
+- **API/service boundaries — confirmed additive-only, no blocker for later.**
+  `lib/ai`'s gateway (`run(task, input, ctx, provider)`) and its eslint containment rule
+  already generalize to a non-interactive caller (proven by the existing batch path's
+  own service-role pattern) — exposing a subset of `lib/ai` as a public-facing API later
+  is new plumbing (an API-key → authenticated-session bridge) sitting outside `lib/ai`,
+  not a rewrite of it. No action needed now; noted so this isn't re-litigated later as
+  if it were an open architectural risk.
+
+---
+
 ## What the sprint buys you
 
 8 weeks at 60h instead of 40h = **+160 hours ≈ 4 extra weeks of capacity.**
