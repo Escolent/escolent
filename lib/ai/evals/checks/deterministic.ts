@@ -32,6 +32,50 @@ function extractDigitSequences(text: string): string[] {
   return text.match(/\d+/g) ?? [];
 }
 
+/** Classic O(m*n) Levenshtein distance — plain, not Damerau/transposition-aware,
+ * because the failure mode this exists for (a single inserted/dropped/substituted
+ * letter, e.g. "Kimberly" vs "Kimberley") is already distance 1 under plain edit
+ * distance. Small and self-contained rather than importing web/'s string-distance.ts
+ * — this is a separate package (lib/ai), and the check needed here is narrower. */
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  let prevRow = Array.from({ length: n + 1 }, (_, j) => j);
+  let currRow = new Array<number>(n + 1);
+
+  for (let i = 1; i <= m; i++) {
+    currRow[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      currRow[j] = Math.min(prevRow[j] + 1, currRow[j - 1] + 1, prevRow[j - 1] + cost);
+    }
+    [prevRow, currRow] = [currRow, prevRow];
+  }
+
+  return prevRow[n];
+}
+
+/** Exact substring match first (the common case, unchanged) — only if that fails,
+ * tolerate a single-character spelling variant (e.g. "Kimberly" vs "Kimberley",
+ * "Sara" vs "Sarah") by comparing against each word in the output individually,
+ * rather than distance-checking the whole output string, which would let a much
+ * longer near-miss elsewhere in the text falsely "cover" a short name. Guarded to
+ * names of at least 5 characters — the same short-string trap
+ * web/lib/import/string-distance.ts guards against: a 1-edit tolerance on a very
+ * short name (e.g. "Al" vs "Ed") would accept almost anything. */
+function mentionsName(output: string, firstName: string): boolean {
+  const lower = output.toLowerCase();
+  const target = firstName.toLowerCase();
+  if (lower.includes(target)) return true;
+  if (target.length < 5) return false;
+
+  const words = lower.match(/[a-z']+/g) ?? [];
+  return words.some((word) => Math.abs(word.length - target.length) <= 1 && editDistance(word, target) <= 1);
+}
+
 /**
  * report_card.comment's own instruction is "do not invent achievements, grades, or
  * incidents that are not supported by the notes." A full semantic check of that is a
@@ -71,7 +115,7 @@ export function runDeterministicChecks(output: string, example: EvalExample): De
   }
 
   const firstName = example.input.student_name.trim().split(/\s+/).find(Boolean);
-  if (firstName && !lower.includes(firstName.toLowerCase())) {
+  if (firstName && !mentionsName(trimmed, firstName)) {
     failures.push(`does not mention the student's first name ("${firstName}")`);
   }
 

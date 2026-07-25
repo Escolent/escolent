@@ -34,10 +34,15 @@ export function buildJudgePrompt(example: EvalExample, output: string): { system
   const system =
     'You are a strict, independent evaluator of AI-generated school report-card comments. ' +
     'You did not write the comment being graded — grade it on its own merits, and be willing ' +
-    'to score low when it is warranted. Respond with ONLY a single JSON object: no prose ' +
-    'before or after it, no markdown code fences.';
+    "to score low when it is warranted. The student's name and subject/class below are REAL, " +
+    'given facts supplied to the writer — not something the writer invented. Do not score ' +
+    'groundedness down for the comment naming the student or mentioning the given subject/ ' +
+    "class; only score it down for content — claims, causes, or recommendations — that the " +
+    "teacher's notes do not support. Respond with ONLY a single JSON object: no prose before " +
+    'or after it, no markdown code fences.';
 
   const user =
+    `Student: ${example.input.student_name} | Subject/class: ${example.input.subject}\n\n` +
     `Teacher's original notes:\n${example.input.teacher_notes}\n\n` +
     `Facts the comment should reflect, in its own words (not verbatim): ${example.must_mention.join('; ')}\n\n` +
     `Generated comment:\n${output}\n\n` +
