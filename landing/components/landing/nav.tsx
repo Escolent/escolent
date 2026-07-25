@@ -61,14 +61,18 @@ export function LandingNav() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           <a
-            href="https://calendar.app.google/8e96tgVq7hP3Utw97"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium btn-glow"
+            href="https://app.escolent.com/login"
+            className="text-muted hover:text-foreground text-sm font-medium transition-colors"
           >
-            Book a demo
+            Log in
+          </a>
+          <a
+            href="https://app.escolent.com/signup"
+            className="border-border inline-flex h-9 items-center justify-center rounded-md border bg-transparent px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-raised"
+          >
+            Sign up
           </a>
         </div>
 
@@ -101,15 +105,20 @@ export function LandingNav() {
                 {l.label}
               </a>
             ))}
-            <div className="mt-3">
+            <div className="mt-3 flex flex-col gap-2">
               <a
-                href="https://calendar.app.google/8e96tgVq7hP3Utw97"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="https://app.escolent.com/login"
                 onClick={close}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover flex w-full items-center justify-center rounded-md px-4 py-2.5 text-sm font-medium btn-glow"
+                className="text-muted hover:text-foreground hover:bg-surface-raised rounded-md px-2 py-2.5 text-center text-sm font-medium transition-colors"
               >
-                Book a demo
+                Log in
+              </a>
+              <a
+                href="https://app.escolent.com/signup"
+                onClick={close}
+                className="border-border flex w-full items-center justify-center rounded-md border bg-transparent px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-raised"
+              >
+                Sign up
               </a>
             </div>
           </div>
