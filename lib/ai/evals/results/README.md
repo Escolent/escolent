@@ -35,5 +35,21 @@ not worse and does fix two genuine cases — but this shows single-instruction w
 has likely hit a ceiling here; a structurally different approach (e.g. few-shot examples
 in the template) is the more promising next lever, not another instruction sentence.
 
+**Run 4 (prompt v4, few-shot), 2026-07-25:** 11/21 passed (52%) — the largest single
+jump of any round (+19 points over v3). v4 replaced the prose specificity instruction
+with 3 hand-authored few-shot examples (NOT drawn from `../examples/` — that would leak
+the eval set into the prompt itself), across three different note "shapes" (single-trait,
+strength/gap-contrast, temporal-arc), each grounded + specific + warm at a length
+proportional to its notes. Groundedness is now PERFECT (21/21 at 5, the best of any
+round). Specificity meaningfully improved (9/21 → 12/21 ≥4). The v3 warmth regression
+did NOT improve and did NOT worsen — still exactly 5 examples with warmth <4, now the
+co-blocker alongside residual specificity misses.
+
+52% is real, substantial progress — but still below the 60% floor the Architect set as
+"stop iterating the prompt and reconsider the threshold/rubric instead." Per that
+instruction, this is NOT followed by a v5. Kept live (prompt v4 is the active row in
+`prompts`) since it is unambiguously the best version measured. Not pushed to origin at
+this point.
+
 The 0.8 placeholder threshold has NOT been changed at any point — that remains a
 deliberate Architect call, not made here.
