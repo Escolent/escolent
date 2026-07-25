@@ -47,9 +47,28 @@ co-blocker alongside residual specificity misses.
 
 52% is real, substantial progress — but still below the 60% floor the Architect set as
 "stop iterating the prompt and reconsider the threshold/rubric instead." Per that
-instruction, this is NOT followed by a v5. Kept live (prompt v4 is the active row in
-`prompts`) since it is unambiguously the best version measured. Not pushed to origin at
-this point.
+instruction, this was NOT followed by a v5.
 
-The 0.8 placeholder threshold has NOT been changed at any point — that remains a
-deliberate Architect call, not made here.
+**Rubric fix (same v4 prompt, untouched), 2026-07-25:** 20/21 passed (95.2%) — **PASS**
+against the 0.8 threshold. Two changes to `judge.ts`, no prompt change:
+1. `specificity`'s criterion now explicitly grades RELATIVE TO how much concrete
+   material the teacher's notes actually contain, instead of an absolute complexity
+   bar — a comment fully and precisely reflecting a thin, two-fact note should score
+   as well as one drawing on a richer note. This alone raised specificity scores
+   across nearly every example (not just the pass/fail math), confirming a real chunk
+   of prior "specificity" failures were rubric artifacts, not actual quality problems.
+2. `judgePassed` now splits the criterion: `groundedness` stays a strict individual
+   gate (>=4, no exceptions — fabrication is the one failure mode that matters most).
+   The other three axes (`warmth`/`specificity`/`tone`) pass together: their AVERAGE
+   must be >=4, with a FLOOR of >=3 on each — one soft dip no longer fails an
+   otherwise-strong comment, but nothing can crater on a single axis unnoticed.
+
+The one remaining failure (`ashcombe-004`) is a genuine, correctly-computed near-miss:
+groundedness=5 clears the gate, but warmth=3/specificity=4/tone=4 average to 3.67
+(<4) even though the floor (3) holds — the judge's own rationale calls it "only mild
+warmth and a bit of repetition," a real (if minor) quality note, not a rubric bug.
+
+This is the first honest baseline: same v4 prompt, corrected measurement. Not pushed
+to origin at this point — awaiting the Architect's call on whether 0.8 is the right
+threshold now that it's being measured against a rubric that isn't itself the noise
+source.

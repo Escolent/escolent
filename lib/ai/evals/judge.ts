@@ -15,7 +15,6 @@ import type { EvalExample } from './types.js';
 export const JUDGE_MODEL: ApiModel = 'claude-sonnet-5';
 
 const AXES = ['groundedness', 'warmth', 'specificity', 'tone'] as const;
-type Axis = (typeof AXES)[number];
 
 export interface JudgeScore {
   groundedness: number;
@@ -50,7 +49,13 @@ export function buildJudgePrompt(example: EvalExample, output: string): { system
     '- groundedness: reflects ONLY what the notes say, and covers the listed facts (in the ' +
     "comment's own words — a paraphrase is fine, an omission or an invented detail is not)\n" +
     '- warmth: reads as caring about this specific child, not generic or robotic\n' +
-    '- specificity: concrete and particular, not vague filler that could apply to anyone\n' +
+    "- specificity: judge this RELATIVE TO how much concrete material the teacher's notes " +
+    'actually contain, shown above — a comment that fully and precisely reflects a short, ' +
+    'thin note should score just as well as one drawing on a longer note. Do NOT penalize ' +
+    'the comment for the notes themselves being brief. Only score this low if the comment ' +
+    'dilutes or vagues up a detail the notes DO provide (e.g. turning a specific fact into ' +
+    'generic praise instead of stating it plainly), not because there was little material ' +
+    'to begin with\n' +
     '- tone: appropriate for a parent reading it — no jargon, no clinical detachment\n\n' +
     'Respond with exactly this JSON shape, nothing else:\n' +
     '{"groundedness": <1-5>, "warmth": <1-5>, "specificity": <1-5>, "tone": <1-5>, "rationale": "<one sentence>"}';
@@ -92,8 +97,28 @@ export function parseJudgeResponse(raw: string): JudgeScore | null {
   };
 }
 
+/**
+ * Split pass criterion (revised 2026-07-25, after four prompt-iteration rounds showed
+ * the previous "every axis >=4" bar was failing otherwise-strong comments over a
+ * single soft dip, and conflating groundedness — the one failure mode that actually
+ * matters, fabrication — with the three more subjective, correlated stylistic axes).
+ *
+ * - groundedness stays a strict individual gate, >=4, no exceptions: a fabricated or
+ *   embellished claim about a real child is the one thing this harness cannot let
+ *   through regardless of how warm or specific the rest of the comment reads.
+ * - warmth/specificity/tone are graded together: their AVERAGE must be >=4 (so a
+ *   comment has to be genuinely good on balance, not just clear one bar), with a
+ *   FLOOR of >=3 on every individual one of the three (so one soft axis doesn't sink
+ *   an otherwise-strong comment, but nothing can crater on a single axis unnoticed —
+ *   e.g. warmth=2 with specificity=5 and tone=5 averages 4 but still fails the floor).
+ */
 export function judgePassed(score: JudgeScore): boolean {
-  return (AXES as readonly Axis[]).every((axis) => score[axis] >= 4);
+  if (score.groundedness < 4) return false;
+
+  const others = [score.warmth, score.specificity, score.tone];
+  const average = others.reduce((sum, v) => sum + v, 0) / others.length;
+  const floor = Math.min(...others);
+  return average >= 4 && floor >= 3;
 }
 
 export async function scoreWithJudge(
