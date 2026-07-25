@@ -1,11 +1,11 @@
 {
   "promptKey": "report_card.comment",
-  "promptVersion": 1,
+  "promptVersion": 2,
   "judgeModel": "claude-sonnet-5",
   "ranJudge": true,
   "total": 21,
-  "passed": 2,
-  "passRate": 0.09523809523809523,
+  "passed": 4,
+  "passRate": 0.19047619047619047,
   "threshold": 0.8,
   "overallPass": false,
   "examples": [
@@ -13,7 +13,7 @@
       "id": "ashcombe-001",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Brian is a pleasure to have in homeroom. He consistently completes his homework on time and demonstrates excellent attention to detail in his work. He's an engaged learner who volunteers answers regularly during discussions. Beyond his own success, Brian shows kindness and initiative by helping classmates when they struggle. His positive attitude and willingness to support others contribute meaningfully to our classroom community.",
+      "output": "Brian has had a strong homeroom experience this term. He consistently submits homework on time and maintains a high standard of work. In class, he regularly volunteers answers and demonstrates kindness by helping classmates when they're stuck on material. His combination of reliability and willingness to support his peers contributes positively to our classroom community.",
       "deterministic": {
         "passed": true,
         "failures": []
@@ -24,9 +24,9 @@
           "warmth": 4,
           "specificity": 3,
           "tone": 5,
-          "rationale": "The comment accurately reflects the notes with minor embellishment (\"attention to detail,\" \"classroom community\") but stays close to the facts and reads warmly and appropriately for a parent."
+          "rationale": "The comment faithfully covers the noted facts with a warm, parent-friendly tone, though phrases like 'strong homeroom experience' and 'classroom community' add slight generic filler beyond the notes."
         },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment accurately reflects the notes with minor embellishment (\\\"attention to detail,\\\" \\\"classroom community\\\") but stays close to the facts and reads warmly and appropriately for a parent.\"}"
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers the noted facts with a warm, parent-friendly tone, though phrases like 'strong homeroom experience' and 'classroom community' add slight generic filler beyond the notes.\"}"
       },
       "passed": false
     },
@@ -34,41 +34,41 @@
       "id": "ashcombe-002",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Kelly has made an excellent transition back into our classroom following her family relocation. Though she missed the first three weeks of term, she has caught up remarkably well. Her written work has been particularly strong, showing great effort and focus. Kelly is settling in nicely and demonstrating the resilience and dedication needed to succeed. We're pleased to see her thriving.",
+      "output": "Kelly missed the first three weeks of term because of a family relocation but has made impressive progress since returning. She has caught up quickly with her classmates, particularly excelling in written work. It's clear she's settling in well and demonstrating strong dedication to her studies.",
       "deterministic": {
         "passed": true,
         "failures": []
       },
       "judge": {
         "score": {
-          "groundedness": 3,
+          "groundedness": 4,
           "warmth": 4,
-          "specificity": 3,
+          "specificity": 4,
           "tone": 5,
-          "rationale": "Covers the core facts but adds unsupported embellishments like 'resilience,' 'dedication,' and 'thriving' not present in the original notes."
+          "rationale": "Faithfully covers the late start and strong written work, with only minor embellishment (\"settling in well,\" \"dedication\") not explicitly in the notes."
         },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Covers the core facts but adds unsupported embellishments like 'resilience,' 'dedication,' and 'thriving' not present in the original notes.\"}"
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 4, \"tone\": 5, \"rationale\": \"Faithfully covers the late start and strong written work, with only minor embellishment (\\\"settling in well,\\\" \\\"dedication\\\") not explicitly in the notes.\"}"
       },
-      "passed": false
+      "passed": true
     },
     {
       "id": "ashcombe-003",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Mark demonstrates thoughtful engagement with his schoolwork, particularly in written assignments where his responses show genuine depth of understanding. While he participates quietly in class, we'd like to encourage him to share his ideas verbally more often. Mark has valuable insights to contribute, and speaking up will help him build confidence and allow classmates to benefit from his perspective.",
+      "output": "Mark demonstrates thoughtful engagement in homeroom, particularly evident in his written work, which consistently shows real depth of thought. He remains quiet during class discussions, and we'd like to see him participate more verbally. His ability to express complex ideas on paper suggests he has valuable contributions to share with the class.",
       "deterministic": {
         "passed": true,
         "failures": []
       },
       "judge": {
         "score": {
-          "groundedness": 5,
+          "groundedness": 4,
           "warmth": 4,
           "specificity": 3,
           "tone": 5,
-          "rationale": "The comment faithfully captures both facts—quiet participation and thoughtful written work—while adding a caring, encouraging tone without inventing details."
+          "rationale": "The comment faithfully paraphrases the notes with minor embellishment (the inferred 'valuable contributions' claim) but stays warm, clear, and parent-friendly."
         },
-        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully captures both facts—quiet participation and thoughtful written work—while adding a caring, encouraging tone without inventing details.\"}"
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully paraphrases the notes with minor embellishment (the inferred 'valuable contributions' claim) but stays warm, clear, and parent-friendly.\"}"
       },
       "passed": false
     },
@@ -76,20 +76,20 @@
       "id": "ashcombe-004",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Stephen is a natural collaborator who shines during group projects. He brings enthusiasm and strong teamwork skills to collaborative work. During independent work time, he sometimes struggles to maintain focus, which can impact his productivity. Encouraging him to break tasks into smaller chunks and creating a distraction-free workspace at home may help him build stronger independent work habits.",
+      "output": "Stephen is a natural collaborator who shines during group projects. During independent work, he struggles to maintain focus, which affects his progress on assignments completed alone. His ability to contribute meaningfully when working with peers is a real strength that shows his potential when he's engaged with others.",
       "deterministic": {
         "passed": true,
         "failures": []
       },
       "judge": {
         "score": {
-          "groundedness": 3,
-          "warmth": 4,
+          "groundedness": 5,
+          "warmth": 3,
           "specificity": 3,
-          "tone": 5,
-          "rationale": "Covers both core facts accurately but adds unmentioned recommendations (breaking tasks into chunks, home workspace) not found in the original notes."
+          "tone": 4,
+          "rationale": "The comment accurately covers both facts from the notes with slight repetition but only moderate warmth and specificity, lacking concrete examples."
         },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Covers both core facts accurately but adds unmentioned recommendations (breaking tasks into chunks, home workspace) not found in the original notes.\"}"
+        "raw": "{\"groundedness\": 5, \"warmth\": 3, \"specificity\": 3, \"tone\": 4, \"rationale\": \"The comment accurately covers both facts from the notes with slight repetition but only moderate warmth and specificity, lacking concrete examples.\"}"
       },
       "passed": false
     },
@@ -97,41 +97,41 @@
       "id": "ashcombe-005",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Carrie has made noticeable progress with her reading fluency this term. Her consistent effort during twice-weekly practice sessions is paying off, and we can see real improvement in her skills. We encourage her to continue this positive momentum at home by reading regularly. Carrie's dedication to practice demonstrates an important lesson: steady effort leads to growth.",
+      "output": "Carrie has made noticeable progress with her reading fluency this term. She participated in extra practice sessions twice a week, and this dedicated effort has paid off. We're pleased to see her development in this area and encourage her to continue building on this momentum.",
       "deterministic": {
         "passed": true,
         "failures": []
       },
       "judge": {
         "score": {
-          "groundedness": 4,
+          "groundedness": 5,
           "warmth": 4,
-          "specificity": 3,
+          "specificity": 4,
           "tone": 5,
-          "rationale": "The comment faithfully covers both facts but adds an unsupported home-reading suggestion and a moralizing conclusion not found in the original notes."
+          "rationale": "The comment accurately paraphrases both facts—improved fluency and twice-weekly practice sessions—while maintaining a warm, parent-friendly tone."
         },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts but adds an unsupported home-reading suggestion and a moralizing conclusion not found in the original notes.\"}"
+        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 4, \"tone\": 5, \"rationale\": \"The comment accurately paraphrases both facts—improved fluency and twice-weekly practice sessions—while maintaining a warm, parent-friendly tone.\"}"
       },
-      "passed": false
+      "passed": true
     },
     {
       "id": "ashcombe-006",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Michael demonstrates excellent effort and persistence in homeroom. He approaches each lesson with determination and doesn't shy away from challenging problems—he works through them thoughtfully. While his results don't always match the energy he invests, his resilient attitude is commendable and will serve him well. Keep encouraging this strong work ethic at home.",
+      "output": "Michael demonstrates excellent effort in homeroom every lesson and shows remarkable persistence—he never gives up when facing a difficult problem. While his hard work is evident, the results don't always match the level of effort he puts in. His determination and willingness to tackle challenges are real strengths to build on.",
       "deterministic": {
         "passed": true,
         "failures": []
       },
       "judge": {
         "score": {
-          "groundedness": 4,
+          "groundedness": 3,
           "warmth": 4,
           "specificity": 3,
           "tone": 5,
-          "rationale": "The comment faithfully captures effort, perseverance, and the effort-results gap, though it adds an unsupported 'homeroom' detail and stays fairly general otherwise."
+          "rationale": "Faithfully captures effort and persistence but introduces an unsupported detail ('in homeroom') not present in the original notes."
         },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully captures effort, perseverance, and the effort-results gap, though it adds an unsupported 'homeroom' detail and stays fairly general otherwise.\"}"
+        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Faithfully captures effort and persistence but introduces an unsupported detail ('in homeroom') not present in the original notes.\"}"
       },
       "passed": false
     },
@@ -139,217 +139,7 @@
       "id": "ashcombe-007",
       "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Jessica brings wonderful enthusiasm and creative thinking to class discussions—her ideas are always engaging and she participates eagerly. However, she needs to focus on completing homework assignments consistently. We'd love to see her channel that same energy into her out-of-class work. Please consider checking in with her about homework routines at home. With a bit more follow-through, Jessica will reach her full potential.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 4,
-          "rationale": "The comment faithfully covers both facts with warmth, though it adds an unlisted suggestion to check in at home and remains somewhat generic in phrasing."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 4, \"rationale\": \"The comment faithfully covers both facts with warmth, though it adds an unlisted suggestion to check in at home and remains somewhat generic in phrasing.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "ashcombe-008",
-      "school": "Ashcombe Grange School",
-      "synthetic": false,
-      "output": "Joseph demonstrates strong leadership qualities during group activities, naturally taking charge and organizing his peers effectively. He works well collaboratively and shows good initiative. We'd like to see him expand his written work by including more detail and specific examples to strengthen his explanations. With a bit more attention to developing his ideas on paper, Joseph will continue to excel.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 4,
-          "specificity": 4,
-          "tone": 5,
-          "rationale": "The comment faithfully expands both noted points with only minor added inference (e.g., 'good initiative', 'will continue to excel') while remaining warm and parent-friendly."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 4, \"tone\": 5, \"rationale\": \"The comment faithfully expands both noted points with only minor added inference (e.g., 'good initiative', 'will continue to excel') while remaining warm and parent-friendly.\"}"
-      },
-      "passed": true
-    },
-    {
-      "id": "ashcombe-009",
-      "school": "Ashcombe Grange School",
-      "synthetic": false,
-      "output": "Holly has shown remarkable resilience returning to class after her recent medical absence. Her positive attitude throughout this challenging time has been truly commendable. She's settling back in well and actively engaging with her classwork. We're pleased to see her doing so nicely. Please let me know if you have any questions or concerns.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 2,
-          "tone": 5,
-          "rationale": "The comment captures the return and positive attitude but adds unsupported embellishments like 'actively engaging with her classwork' and remains fairly generic overall."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 2, \"tone\": 5, \"rationale\": \"The comment captures the return and positive attitude but adds unsupported embellishments like 'actively engaging with her classwork' and remains fairly generic overall.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "ashcombe-010",
-      "school": "Ashcombe Grange School",
-      "synthetic": false,
-      "output": "Mark demonstrates excellent organizational skills and takes great pride in maintaining a neat notebook—a wonderful habit that supports his learning. He stays on top of his daily work consistently. We'd encourage Mark to challenge himself by attempting some of the extension questions offered in class. Pushing beyond his comfort zone will help him grow and deepen his understanding. We're happy to support him in taking these next steps.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 5,
-          "specificity": 3,
-          "tone": 5,
-          "rationale": "Faithfully covers both facts with a warm, encouraging tone, though the added detail about 'staying on top of daily work' is a slight embellishment beyond the notes."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 5, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Faithfully covers both facts with a warm, encouraging tone, though the added detail about 'staying on top of daily work' is a slight embellishment beyond the notes.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "ashcombe-011",
-      "school": "Ashcombe Grange School",
-      "synthetic": false,
-      "output": "Shannon is settling in wonderfully as a new member of our school community. She has quickly built friendships with classmates and demonstrates genuine curiosity by asking thoughtful questions during lessons. Her positive attitude and engagement are wonderful to see. Shannon is off to a great start—please encourage her to continue being her inquisitive, friendly self!",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 5,
-          "specificity": 3,
-          "tone": 5,
-          "rationale": "The comment faithfully covers all listed facts with warmth and appropriate tone, though it adds mild embellishment (e.g., 'genuine curiosity,' 'positive attitude') beyond the sparse original notes and remains somewhat generic in specifics."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 5, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers all listed facts with warmth and appropriate tone, though it adds mild embellishment (e.g., 'genuine curiosity,' 'positive attitude') beyond the sparse original notes and remains somewhat generic in specifics.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "ashcombe-012",
-      "school": "Ashcombe Grange School",
-      "synthetic": false,
-      "output": "Charles brings wonderful curiosity to homeroom and isn't afraid to ask thoughtful questions—his \"why\" inquiries often spark interesting discussions. His enthusiasm is an asset to our classroom community. I'd like to see him channel this energy by raising his hand before speaking, as he occasionally gets ahead of himself and disrupts the flow of lessons. With this small adjustment, his natural inquisitiveness will shine even brighter.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 4,
-          "specificity": 4,
-          "tone": 5,
-          "rationale": "Covers both the curiosity and disruptiveness facts with a warm, parent-friendly tone, though it adds a slightly invented specific (hand-raising) not in the original notes."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 4, \"tone\": 5, \"rationale\": \"Covers both the curiosity and disruptiveness facts with a warm, parent-friendly tone, though it adds a slightly invented specific (hand-raising) not in the original notes.\"}"
-      },
-      "passed": true
-    },
-    {
-      "id": "meridian-001",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "William has shown wonderful growth in confidence this year. He started the year quite shy, but has made remarkable progress when presenting to the class. This positive change demonstrates his willingness to challenge himself and step outside his comfort zone. We're proud of his courage and encourage him to continue building on this momentum.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 5,
-          "rationale": "The comment faithfully covers both facts but adds some inferred framing (courage, challenging himself) not explicitly in the notes, while remaining warm and parent-friendly."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts but adds some inferred framing (courage, challenging himself) not explicitly in the notes, while remaining warm and parent-friendly.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-002",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "Kevin is engaged and motivated in homeroom. He consistently completes assigned work quickly and demonstrates genuine enthusiasm for learning by regularly requesting additional challenges. His eagerness to push himself academically is wonderful to see, and he's making excellent use of his time.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 5,
-          "rationale": "Covers both facts but adds unsupported claims like 'homeroom' setting and 'excellent use of his time,' plus generic motivational praise not in the notes."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Covers both facts but adds unsupported claims like 'homeroom' setting and 'excellent use of his time,' plus generic motivational praise not in the notes.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-003",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "Andrea is making wonderful progress in Homeroom. As an English language learner, she has demonstrated noticeable growth in both her vocabulary and confidence since our last report. Her commitment to improving her language skills is evident, and we're pleased to see her engaging more actively in class. We look forward to continuing to support her development.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 2,
-          "tone": 5,
-          "rationale": "The comment faithfully covers the language-learning, vocabulary, and confidence facts but adds unsupported embellishments like 'engaging more actively in class' and stays fairly generic overall."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 2, \"tone\": 5, \"rationale\": \"The comment faithfully covers the language-learning, vocabulary, and confidence facts but adds unsupported embellishments like 'engaging more actively in class' and stays fairly generic overall.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-004",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "# Report Card Comment\n\nMargaret demonstrates strong academic commitment and takes pride in her work. Her perfectionist nature is a real strength, though she sometimes becomes frustrated when she makes minor mistakes. We've found that reassurance in these moments helps her refocus and move forward productively. Encourage her to view mistakes as learning opportunities—they're a natural part of growing as a student.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 4,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 4,
-          "rationale": "The comment faithfully covers both facts and adds only minor reasonable elaboration (advice to view mistakes as learning), though it remains somewhat generic in phrasing."
-        },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 4, \"rationale\": \"The comment faithfully covers both facts and adds only minor reasonable elaboration (advice to view mistakes as learning), though it remains somewhat generic in phrasing.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-005",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "Leslie has shown wonderful character this term by taking on a peer-mentoring role. She has patiently supported a struggling classmate, helping them catch up with their work. This demonstrates both kindness and responsibility. Leslie's willingness to help others is a real strength that contributes positively to our classroom community.",
+      "output": "Jessica brings wonderful energy to class discussions and consistently shares thoughtful, interesting ideas during lessons. However, she frequently arrives without her homework completed. Her enthusiasm and contributions during class time show real engagement with the material. We'd appreciate seeing that same commitment extended to assignments completed at home.",
       "deterministic": {
         "passed": true,
         "failures": []
@@ -360,80 +150,17 @@
           "warmth": 4,
           "specificity": 3,
           "tone": 5,
-          "rationale": "The comment faithfully covers the peer-mentoring and support facts with genuine warmth, though it adds generic praise phrases rather than concrete specifics."
+          "rationale": "The comment faithfully covers both facts—enthusiastic participation and inconsistent homework—in a warm, parent-friendly tone, though it lacks concrete examples to boost specificity."
         },
-        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers the peer-mentoring and support facts with genuine warmth, though it adds generic praise phrases rather than concrete specifics.\"}"
+        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts—enthusiastic participation and inconsistent homework—in a warm, parent-friendly tone, though it lacks concrete examples to boost specificity.\"}"
       },
       "passed": false
     },
     {
-      "id": "meridian-006",
-      "school": "Meridian International Academy",
+      "id": "ashcombe-008",
+      "school": "Ashcombe Grange School",
       "synthetic": false,
-      "output": "Jim has shown genuine enthusiasm and strong effort in homeroom on the days he attends. However, his attendance has been inconsistent this term, which is impacting his overall progress. When Jim is present, his engagement is excellent and he contributes meaningfully to class. We'd appreciate your support in helping improve his attendance so he can maintain this positive momentum consistently.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 2,
-          "tone": 4,
-          "rationale": "The comment captures both facts but adds an unsupported claim about attendance impacting overall progress and remains fairly generic in its praise."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 2, \"tone\": 4, \"rationale\": \"The comment captures both facts but adds an unsupported claim about attendance impacting overall progress and remains fairly generic in its praise.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-007",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "Steven demonstrates impressive critical thinking skills and generates creative ideas in class. His conceptual work is consistently strong and original. We continue to work on legibility—his handwriting remains challenging to read. I'd encourage practice with writing at home to help improve this skill. Steven's intellectual contributions are valuable; refining his written presentation will help others fully appreciate his thoughtful ideas.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 5,
-          "rationale": "Faithfully covers both facts but adds an invented recommendation (practice writing at home) not present in the original notes."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Faithfully covers both facts but adds an invented recommendation (practice writing at home) not present in the original notes.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-008",
-      "school": "Meridian International Academy",
-      "synthetic": false,
-      "output": "# Homeroom Comment for Kimberly Burton\n\nKimberly has shown wonderful growth this term by resolving a long-standing disagreement with a classmate. She's now working productively with this peer, demonstrating maturity and a collaborative spirit. This positive shift reflects her commitment to building healthy relationships and creating a better classroom environment for everyone.",
-      "deterministic": {
-        "passed": true,
-        "failures": []
-      },
-      "judge": {
-        "score": {
-          "groundedness": 3,
-          "warmth": 4,
-          "specificity": 3,
-          "tone": 4,
-          "rationale": "The comment faithfully covers the core facts but adds embellishments like 'building healthy relationships' and 'better classroom environment' that go beyond the original notes."
-        },
-        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 4, \"rationale\": \"The comment faithfully covers the core facts but adds embellishments like 'building healthy relationships' and 'better classroom environment' that go beyond the original notes.\"}"
-      },
-      "passed": false
-    },
-    {
-      "id": "meridian-null-subject-fallback",
-      "school": "Meridian International Academy",
-      "synthetic": true,
-      "output": "Synthetic Fixture-Student is developing wonderful communication skills in Homeroom. He/she asks thoughtful questions that show genuine curiosity and engagement. Most notably, Synthetic Fixture-Student is becoming increasingly confident in expressing personal reasoning aloud. This growing willingness to share thinking demonstrates real progress in both confidence and self-expression. We're pleased to see this positive development.",
+      "output": "Joseph demonstrates strong leadership qualities during group activities, organizing his classmates effectively. He works well with others and takes initiative in collaborative settings. His written work would benefit from more detailed explanations and specific examples to support his ideas. With added attention to elaborating on his thoughts in writing, Joseph will continue to grow.",
       "deterministic": {
         "passed": true,
         "failures": []
@@ -444,9 +171,275 @@
           "warmth": 4,
           "specificity": 3,
           "tone": 5,
-          "rationale": "Accurately covers both facts with slight embellishment (e.g., 'genuine curiosity') but remains warm, clear, and parent-appropriate despite some generic phrasing."
+          "rationale": "Covers both facts faithfully with minor added elaboration ('takes initiative') but remains fairly generic in phrasing while warm and parent-friendly in tone."
         },
-        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Accurately covers both facts with slight embellishment (e.g., 'genuine curiosity') but remains warm, clear, and parent-appropriate despite some generic phrasing.\"}"
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Covers both facts faithfully with minor added elaboration ('takes initiative') but remains fairly generic in phrasing while warm and parent-friendly in tone.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "ashcombe-009",
+      "school": "Ashcombe Grange School",
+      "synthetic": false,
+      "output": "Holly has returned to homeroom following her medical absence and is recovering well. Her positive attitude throughout this time has been commendable. We're glad to have her back and look forward to her continued progress.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 5,
+          "warmth": 4,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "The comment faithfully covers the return from absence and positive attitude with warm, parent-appropriate language, though it remains fairly generic beyond those two facts."
+        },
+        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers the return from absence and positive attitude with warm, parent-appropriate language, though it remains fairly generic beyond those two facts.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "ashcombe-010",
+      "school": "Ashcombe Grange School",
+      "synthetic": false,
+      "output": "Mark maintains excellent organization skills and keeps a very neat notebook. He demonstrates consistent responsibility with his materials. However, he typically does not attempt the more challenging extension questions provided in class. Encouraging him to take on these advanced problems would help him continue growing academically.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 4,
+          "warmth": 3,
+          "specificity": 4,
+          "tone": 5,
+          "rationale": "The comment faithfully covers both facts with a minor added inference (responsibility with materials) and reads clearly and warmly, if slightly generic, for a parent."
+        },
+        "raw": "{\"groundedness\": 4, \"warmth\": 3, \"specificity\": 4, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts with a minor added inference (responsibility with materials) and reads clearly and warmly, if slightly generic, for a parent.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "ashcombe-011",
+      "school": "Ashcombe Grange School",
+      "synthetic": false,
+      "output": "Shannon is settling in well as a new student this term. She has already begun making friends and is actively engaged in learning. In class, Shannon asks good questions, which shows she is thinking carefully about the material. We're glad to have her as part of our homeroom community.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 4,
+          "warmth": 4,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "The comment faithfully covers all listed facts with warm, parent-friendly language, though the 'actively engaged in learning' phrase is a slight unsupported addition and remains somewhat generic."
+        },
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers all listed facts with warm, parent-friendly language, though the 'actively engaged in learning' phrase is a slight unsupported addition and remains somewhat generic.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "ashcombe-012",
+      "school": "Ashcombe Grange School",
+      "synthetic": false,
+      "output": "Charles brings enthusiasm to homeroom and shows genuine intellectual curiosity—he asks \"why\" more than any other student in the class, which reflects real engagement with the material. While his talkative nature occasionally disrupts the flow of class, his questions demonstrate he's actively thinking about what he's learning. This questioning spirit is a real strength.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 5,
+          "warmth": 4,
+          "specificity": 5,
+          "tone": 5,
+          "rationale": "Accurately and specifically reflects both the disruptive talkativeness and genuine curiosity noted, framed warmly for a parent audience."
+        },
+        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 5, \"tone\": 5, \"rationale\": \"Accurately and specifically reflects both the disruptive talkativeness and genuine curiosity noted, framed warmly for a parent audience.\"}"
+      },
+      "passed": true
+    },
+    {
+      "id": "meridian-001",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "William has shown real growth in confidence this year, particularly when presenting to the class. His willingness to speak up represents a meaningful change from his shy beginning in September. This developing comfort with classroom participation is wonderful to see.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 4,
+          "warmth": 4,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "The comment faithfully covers both facts with minor embellishment (specific month 'September' not in original notes) but reads warmly and clearly for a parent."
+        },
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts with minor embellishment (specific month 'September' not in original notes) but reads warmly and clearly for a parent.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-002",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Kevin demonstrates strong engagement in homeroom. He consistently completes assigned work quickly and regularly requests additional challenging tasks to extend his learning. His enthusiasm for more demanding material shows genuine interest in deepening his understanding.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 3,
+          "warmth": 3,
+          "specificity": 3,
+          "tone": 4,
+          "rationale": "Covers both facts but adds an unsupported inference about 'genuine interest in deepening understanding' and the specific setting 'homeroom' not mentioned in notes."
+        },
+        "raw": "{\"groundedness\": 3, \"warmth\": 3, \"specificity\": 3, \"tone\": 4, \"rationale\": \"Covers both facts but adds an unsupported inference about 'genuine interest in deepening understanding' and the specific setting 'homeroom' not mentioned in notes.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-003",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Andrea continues to build her English language skills with impressive progress. Her vocabulary has expanded noticeably since the last report, and she demonstrates growing confidence in class. She is working hard to develop her communication abilities, and this dedication is evident in her steady improvement. Keep supporting her language development at home.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 3,
+          "warmth": 4,
+          "specificity": 2,
+          "tone": 4,
+          "rationale": "Covers vocabulary and confidence gains but adds unsupported claims like 'working hard' and 'keep supporting at home' not present in the notes, while remaining fairly generic."
+        },
+        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 2, \"tone\": 4, \"rationale\": \"Covers vocabulary and confidence gains but adds unsupported claims like 'working hard' and 'keep supporting at home' not present in the notes, while remaining fairly generic.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-004",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Margaret shows perfectionist tendencies in her work, which means she becomes genuinely frustrated when she makes small mistakes. The good news is that a bit of reassurance in those moments helps her settle down and move forward. It's wonderful to see her care so deeply about doing well—that drive will serve her beautifully as she continues learning.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 4,
+          "warmth": 5,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "Faithfully covers both facts with warmth, though the added flourish about her drive serving her well is a mild embellishment beyond the notes."
+        },
+        "raw": "{\"groundedness\": 4, \"warmth\": 5, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Faithfully covers both facts with warmth, though the added flourish about her drive serving her well is a mild embellishment beyond the notes.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-005",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Leslie has taken on a peer-mentoring role this term, patiently helping a struggling classmate catch up. We appreciate the care and dedication she brings to supporting her peers.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 5,
+          "warmth": 4,
+          "specificity": 4,
+          "tone": 5,
+          "rationale": "The comment faithfully reflects the noted facts with a warm, parent-appropriate tone, though it stays close to a near-verbatim rephrasing rather than adding fresh specific detail."
+        },
+        "raw": "{\"groundedness\": 5, \"warmth\": 4, \"specificity\": 4, \"tone\": 5, \"rationale\": \"The comment faithfully reflects the noted facts with a warm, parent-appropriate tone, though it stays close to a near-verbatim rephrasing rather than adding fresh specific detail.\"}"
+      },
+      "passed": true
+    },
+    {
+      "id": "meridian-006",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Jim has shown strong engagement and effort in homeroom on the days he attends. However, his attendance has been inconsistent this term, which has affected his overall participation. When he is present, he demonstrates genuine commitment to his work and contributes meaningfully to class activities.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 3,
+          "warmth": 3,
+          "specificity": 2,
+          "tone": 4,
+          "rationale": "The comment faithfully captures patchy attendance and strong engagement but adds an unsupported claim about affected participation and remains fairly generic otherwise."
+        },
+        "raw": "{\"groundedness\": 3, \"warmth\": 3, \"specificity\": 2, \"tone\": 4, \"rationale\": \"The comment faithfully captures patchy attendance and strong engagement but adds an unsupported claim about affected participation and remains fairly generic otherwise.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-007",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Steven demonstrates strong, original thinking in homeroom discussions and assignments. His ideas are consistently thoughtful and creative. We've noticed that his handwriting remains challenging to read, which sometimes makes it difficult to fully appreciate the quality of his work. Steven's intellectual contributions are clearly valuable to our class.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 4,
+          "warmth": 4,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "The comment faithfully covers both facts with a warm, parent-friendly tone, though it adds slight embellishment (homeroom discussions, class value) not in the original notes."
+        },
+        "raw": "{\"groundedness\": 4, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"The comment faithfully covers both facts with a warm, parent-friendly tone, though it adds slight embellishment (homeroom discussions, class value) not in the original notes.\"}"
+      },
+      "passed": false
+    },
+    {
+      "id": "meridian-008",
+      "school": "Meridian International Academy",
+      "synthetic": false,
+      "output": "Kimberley has made real progress in her classroom relationships this term. She successfully resolved a long-standing disagreement with a classmate and has since developed a productive working partnership with them. This positive shift demonstrates her willingness to move forward and collaborate effectively with her peers.",
+      "deterministic": {
+        "passed": false,
+        "failures": [
+          "does not mention the student's first name (\"kimberly\")"
+        ]
+      },
+      "judge": null,
+      "passed": false
+    },
+    {
+      "id": "meridian-null-subject-fallback",
+      "school": "Meridian International Academy",
+      "synthetic": true,
+      "output": "Synthetic has shown real growth in classroom participation. He is asking thoughtful questions and is beginning to explain his personal reasoning out loud with much more confidence. This demonstrates genuine engagement with the material and his peers.",
+      "deterministic": {
+        "passed": true,
+        "failures": []
+      },
+      "judge": {
+        "score": {
+          "groundedness": 3,
+          "warmth": 4,
+          "specificity": 3,
+          "tone": 5,
+          "rationale": "Covers both facts but adds unsupported extrapolations like 'real growth in participation' and 'engagement with peers' not present in the original notes."
+        },
+        "raw": "{\"groundedness\": 3, \"warmth\": 4, \"specificity\": 3, \"tone\": 5, \"rationale\": \"Covers both facts but adds unsupported extrapolations like 'real growth in participation' and 'engagement with peers' not present in the original notes.\"}"
       },
       "passed": false
     }

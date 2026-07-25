@@ -1,23 +1,37 @@
 // Escolent evals harness — a LOCAL MIRROR of the 'report_card.comment' prompt
-// (supabase/migrations/20260718120700_seed_prompts.sql, key='report_card.comment',
-// version=1), not a live read of the `prompts` table. Deliberate: the harness has zero
-// database dependency this way and can run against nothing but a Provider (fake or
-// real) — same "zero network, zero Docker" ethos as gateway.test.ts. This is a SECOND
-// source of truth for the template text, kept in lockstep with that migration the same
-// way tasks.ts is kept in lockstep with ai_batch_runs' CHECK constraint (see its own
-// header comment) — there is no automated check that they match. If that migration
-// ever ships a new prompt_version, this file's `version`/`template`/`params` must be
-// updated by hand, or the harness silently stops testing what's actually live.
+// (supabase/migrations/20260725120000_report_card_prompt_v2_groundedness_specificity.sql,
+// key='report_card.comment', version=2), not a live read of the `prompts` table.
+// Deliberate: the harness has zero database dependency this way and can run against
+// nothing but a Provider (fake or real) — same "zero network, zero Docker" ethos as
+// gateway.test.ts. This is a SECOND source of truth for the template text, kept in
+// lockstep with that migration the same way tasks.ts is kept in lockstep with
+// ai_batch_runs' CHECK constraint (see its own header comment) — there is no automated
+// check that they match. If that migration ever ships a new prompt_version, this
+// file's `version`/`template`/`params` must be updated by hand, or the harness
+// silently stops testing what's actually live.
+//
+// v1 -> v2 (2026-07-25): the first real eval run found failures concentrated on two
+// judge axes — groundedness (the model added unrequested advice/explanations the
+// notes never gave) and specificity (outputs generic enough to score 3/5 against the
+// >=4 bar). v2 explicitly forbids inventing advice/explanations, not just
+// achievements/grades/incidents, and requires anchoring to a concrete detail from the
+// notes. See lib/ai/evals/results/README.md for the v1 baseline this was measured
+// against.
 import type { ApiModel } from '../model.js';
 
 export const PROMPT_UNDER_TEST = {
   key: 'report_card.comment' as const,
-  version: 1,
+  version: 2,
   template:
     "You are writing a report card comment for {{student_name}}, subject: {{subject}}. " +
-    "Base it only on the teacher's notes below — do not invent achievements, grades, or " +
-    'incidents that are not supported by the notes. Keep it warm, specific, and factual, ' +
-    'under 80 words, written for a parent audience.' +
+    "Use ONLY the teacher's notes below as your source of fact. Do not state, imply, " +
+    'or recommend anything that is not directly present in the notes — no invented ' +
+    'achievements, grades, or incidents; no suggestions, advice, or next steps the ' +
+    'notes do not already give; no explanations, causes, or generic filler praise the ' +
+    'notes do not support. The comment must reference at least one concrete, specific ' +
+    'detail drawn directly from the notes — never a generic phrase that could ' +
+    'describe any student. Keep it warm and factual, under 80 words, written for a ' +
+    'parent audience.' +
     '\n\nTeacher notes:\n{{teacher_notes}}',
   modelDefault: 'claude-haiku-4-5' as ApiModel,
   params: { max_words: 80, audience: 'parent' as const },
