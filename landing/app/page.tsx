@@ -195,10 +195,10 @@ function DashboardMockup() {
             <Row delay={320}>
               <div className="border-border bg-surface rounded-xl border p-3 shadow-sm">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[10px] font-semibold text-foreground">
+                  <span className="min-w-0 truncate text-[10px] font-semibold text-foreground">
                     Understanding — Year 8 Maths
                   </span>
-                  <span className="text-[10px] text-accent">View all</span>
+                  <span className="shrink-0 text-[10px] text-accent">View all</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-raised">
@@ -559,6 +559,7 @@ const PRICING_TIERS = [
     price: "Free",
     period: "",
     note: "",
+    statusNote: "",
     body: "Enrolment, basic attendance, and basic gradebook. No LMS. A real starting point, not a trial.",
   },
   {
@@ -566,6 +567,7 @@ const PRICING_TIERS = [
     price: "$1",
     period: "/ student / month",
     note: "$12/year",
+    statusNote: "",
     body: "Everything in Core, plus the full School OS: LMS, AI-drafted reports (teacher-approved, always), attendance, gradebook, and parent/family communications.",
   },
   {
@@ -573,13 +575,15 @@ const PRICING_TIERS = [
     price: "$1.67",
     period: "/ student / month",
     note: "$20/year",
-    body: "Everything in Standard, plus advanced analytics, admissions and enrolment management, extensible compliance automation, and understanding-tracking (rolling out later this year — ask on your demo call).",
+    statusNote: "Understanding-tracking — rolling out later this year",
+    body: "Everything in Standard, plus advanced analytics, admissions and enrolment management, and extensible compliance automation. Ask on your demo call for the understanding-tracking rollout timeline.",
   },
   {
     name: "Payments",
     price: "1%",
     period: "of tuition collected",
     note: "optional, any tier — rolling out later this year",
+    statusNote: "",
     body: "Only if you want it. Never required. A platform fee separate from your bank's own processing costs. Ask on your demo call for the rollout timeline.",
   },
 ];
@@ -606,6 +610,9 @@ function Pricing() {
                 )}
               </p>
               {tier.note && <p className="text-subtle mt-1 text-xs">{tier.note}</p>}
+              {tier.statusNote && (
+                <p className="text-subtle mt-1 text-xs font-medium">{tier.statusNote}</p>
+              )}
               <p className="text-muted mt-4 text-sm leading-6">{tier.body}</p>
             </div>
           </Reveal>
