@@ -385,12 +385,12 @@ const FEATURES = [
   },
   {
     title: "Fee Tracking",
-    body: "Generate invoices, log payments, send reminders — the Bursar sees one clean dashboard, not three spreadsheets. Tracking, not payment processing. Every line is auditable. Every query has an answer.",
+    body: "Generate invoices, log payments, send reminders — the Bursar sees one clean dashboard, not three spreadsheets. Every line is auditable. Every query has an answer. Want Escolent to collect the tuition too? See the optional Payments tier below.",
     icon: <PathIcon d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />,
   },
   {
     title: "Parent App",
-    body: "Parents see what they need: approved reports, attendance, invoices, and messages. On a phone. In one place. Nothing more, nothing unnecessary. Five hundred parents per school — and your most powerful word-of-mouth channel.",
+    body: "Parents see what they need: approved reports, attendance, invoices, and messages. On a phone. In one place. Nothing more, nothing unnecessary. Every parent at the school — and your most powerful word-of-mouth channel.",
     icon: <PathIcon d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />,
   },
   {
@@ -407,7 +407,7 @@ function Features() {
         <SectionHeading
           eyebrow="What you get"
           title="Every tool your school needs. One system. One login."
-          subtitle="Student records, AI-drafted reports, attendance, gradebook, fees, parent app, lessons and LMS with Google Classroom sync — and free migration. One login. One system."
+          subtitle="Student records, AI-drafted reports, attendance, gradebook, fees, parent app, lessons and LMS with Google Classroom sync — free migration included on every plan."
         />
       </Reveal>
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -573,14 +573,14 @@ const PRICING_TIERS = [
     price: "$1.67",
     period: "/ student / month",
     note: "$20/year",
-    body: "Everything in Standard, plus understanding-tracking, advanced analytics, admissions and enrolment management, and extensible compliance automation.",
+    body: "Everything in Standard, plus advanced analytics, admissions and enrolment management, extensible compliance automation, and understanding-tracking (rolling out later this year — ask on your demo call).",
   },
   {
     name: "Payments",
     price: "1%",
     period: "of tuition collected",
-    note: "optional, any tier",
-    body: "Only if you want it. Never required. A platform fee separate from your bank's own processing costs.",
+    note: "optional, any tier — rolling out later this year",
+    body: "Only if you want it. Never required. A platform fee separate from your bank's own processing costs. Ask on your demo call for the rollout timeline.",
   },
 ];
 
