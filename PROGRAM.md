@@ -1,6 +1,6 @@
 # PROGRAM.md — Escolent · The Learn & Build Program
 
-> **Owner:** Tychique Lesambo (the Architect) · **Enforced by:** `program-director`
+> **Owner:** Tychique N'shole (the Architect) · **Enforced by:** `program-director`
 > **Start:** Monday 20 July 2026
 > **SPRINT: 60h/week (Mon–Sat, 10h/day, Sunday OFF) for 8 weeks — Weeks 1–8**
 > **Then: 40h/week from Week 9 onward**

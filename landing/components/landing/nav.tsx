@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/#features", label: "What you get" },
   { href: "/#how", label: "How it works" },
   { href: "/#why", label: "Why it's different" },
+  { href: "/#pricing", label: "Pricing" },
 ];
 
 export function LandingNav() {

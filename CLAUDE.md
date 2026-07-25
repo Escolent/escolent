@@ -21,7 +21,7 @@ published price. SIS, gradebook, attendance, admissions, billing, parent comms a
 compliance reporting are the record spine every school needs — the LMS, not the
 record spine, is the primary long-run differentiator (DECISIONS.md ADR-008).
 
-**Founder / Architect / Director:** Tychique Lesambo (the human — referred to as "the Architect").
+**Founder / Architect / Director:** Tychique N'shole (the human — referred to as "the Architect").
 The Architect makes every final decision. Agents advise, build, and challenge. They do not decide.
 
 ## The one-sentence promise

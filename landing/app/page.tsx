@@ -16,6 +16,7 @@ export default function Home() {
         <Features />
         <HowItWorks />
         <WhyDifferent />
+        <Pricing />
         <Trust />
         <FounderNote />
         <FinalCta />
@@ -64,11 +65,11 @@ function Hero() {
           <Reveal delay={160}>
             <p className="text-muted max-w-xl text-base leading-7">
               Escolent is the{" "}
-              <span className="text-foreground">all-in-one School OS</span> for
-              independent, private, and international schools. Student records,
-              AI-drafted reports, attendance, gradebook, lessons and LMS, fees,
-              and the parent app —{" "}
-              <span className="text-foreground">one system, one login.</span>
+              <span className="text-foreground">all-in-one School OS</span> —
+              student records, AI-drafted reports, attendance, gradebook, lessons
+              and LMS, fees, and the parent app, in{" "}
+              <span className="text-foreground">one system, one login.</span>{" "}
+              Built for every school, wherever you are.
             </p>
           </Reveal>
 
@@ -159,6 +160,7 @@ function DashboardMockup() {
               { label: "Dashboard", active: true },
               { label: "Students", active: false },
               { label: "Attendance", active: false },
+              { label: "Lessons", active: false },
               { label: "Reports", active: false },
               { label: "Fees", active: false },
             ].map((item) => (
@@ -190,7 +192,39 @@ function DashboardMockup() {
               </div>
             </Row>
 
-            <Row delay={420}>
+            <Row delay={320}>
+              <div className="border-border bg-surface rounded-xl border p-3 shadow-sm">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[10px] font-semibold text-foreground">
+                    Understanding — Year 8 Maths
+                  </span>
+                  <span className="text-[10px] text-accent">View all</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-raised">
+                    <div
+                      className="animate-bar-fill h-full rounded-full"
+                      style={{ width: "82%", background: "var(--accent-fill)" }}
+                    />
+                  </div>
+                  <span className="shrink-0 font-mono text-[10px] text-foreground">82% mastered</span>
+                </div>
+                <div className="mt-2">
+                  <span
+                    className="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-semibold"
+                    style={{
+                      background: "color-mix(in srgb, var(--warning) 12%, transparent)",
+                      border: "1px solid color-mix(in srgb, var(--warning) 25%, transparent)",
+                      color: "var(--warning)",
+                    }}
+                  >
+                    4 flagged for follow-up →
+                  </span>
+                </div>
+              </div>
+            </Row>
+
+            <Row delay={460}>
               <div className="border-border bg-surface rounded-xl border p-3 shadow-sm">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[10px] font-semibold text-foreground">Recent activity</span>
@@ -215,7 +249,7 @@ function DashboardMockup() {
               </div>
             </Row>
 
-            <Row delay={620}>
+            <Row delay={660}>
               <div className="flex items-center gap-2 px-1 text-xs text-muted">
                 <span
                   className="size-2 shrink-0 animate-pulse rounded-full"
@@ -346,7 +380,7 @@ const FEATURES = [
   },
   {
     title: "Lessons & LMS",
-    body: "Set assignments, share resources, collect submissions — as capable as Google Classroom, built right in. For schools already on Google Classroom, we sync it directly: assignments, rosters, and grades flow both ways. One fewer tab open.",
+    body: "Most school LMS platforms track whether work got submitted. Escolent's tracks whether a student actually understood it — the same teacher-approval trust your staff already rely on for report cards, built into every lesson and assessment. Already on Google Classroom? Assignments, rosters, and grades sync both ways — one fewer tab open, not a migration.",
     icon: <PathIcon d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />,
   },
   {
@@ -373,7 +407,7 @@ function Features() {
         <SectionHeading
           eyebrow="What you get"
           title="Every tool your school needs. One system. One login."
-          subtitle="Student records, AI-drafted reports, attendance, gradebook, fees, parent app, lessons and LMS with Google Classroom sync — and free migration. One login. One system. AI-native."
+          subtitle="Student records, AI-drafted reports, attendance, gradebook, fees, parent app, lessons and LMS with Google Classroom sync — and free migration. One login. One system."
         />
       </Reveal>
       <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -402,7 +436,7 @@ const STEPS = [
   {
     n: "2",
     title: "Your team reviews and signs off",
-    body: "Staff check every record in a staging environment. Nothing goes live until your Deputy Head or IT Manager approves. Every mapping is visible and explainable. The migration is fully reversible at any point.",
+    body: "Staff check every record in a staging environment. Nothing goes live until your school's decision-maker approves. Every mapping is visible and explainable. The migration is fully reversible at any point.",
   },
   {
     n: "3",
@@ -517,6 +551,70 @@ function WhyDifferent() {
   );
 }
 
+/* ══════════════════════════════════════════════════ PRICING ══ */
+
+const PRICING_TIERS = [
+  {
+    name: "Core",
+    price: "Free",
+    period: "",
+    note: "",
+    body: "Enrolment, basic attendance, and basic gradebook. No LMS. A real starting point, not a trial.",
+  },
+  {
+    name: "Standard",
+    price: "$1",
+    period: "/ student / month",
+    note: "$12/year",
+    body: "Everything in Core, plus the full School OS: LMS, AI-drafted reports (teacher-approved, always), attendance, gradebook, and parent/family communications.",
+  },
+  {
+    name: "Advanced",
+    price: "$1.67",
+    period: "/ student / month",
+    note: "$20/year",
+    body: "Everything in Standard, plus understanding-tracking, advanced analytics, admissions and enrolment management, and extensible compliance automation.",
+  },
+  {
+    name: "Payments",
+    price: "1%",
+    period: "of tuition collected",
+    note: "optional, any tier",
+    body: "Only if you want it. Never required. A platform fee separate from your bank's own processing costs.",
+  },
+];
+
+function Pricing() {
+  return (
+    <section id="pricing" className={`${APP_GUTTER} scroll-mt-20 py-20 sm:py-24`}>
+      <Reveal>
+        <SectionHeading
+          eyebrow="Pricing"
+          title="Transparent pricing. No hidden fees, ever."
+          subtitle="Every tier includes free migration. No minimum monthly fee. No setup cost. Cancel any time — your data leaves with you."
+        />
+      </Reveal>
+      <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {PRICING_TIERS.map((tier, i) => (
+          <Reveal key={tier.name} delay={(i % 4) * 80}>
+            <div className={`${CARD_SURFACE} h-full rounded-2xl p-6`}>
+              <h3 className="text-foreground text-lg font-medium">{tier.name}</h3>
+              <p className="text-foreground mt-3 text-3xl font-semibold tracking-tight">
+                {tier.price}
+                {tier.period && (
+                  <span className="text-muted ml-1 text-sm font-normal">{tier.period}</span>
+                )}
+              </p>
+              {tier.note && <p className="text-subtle mt-1 text-xs">{tier.note}</p>}
+              <p className="text-muted mt-4 text-sm leading-6">{tier.body}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /* ══════════════════════════════════════════════════ TRUST ══ */
 
 const TRUST_POINTS = [
@@ -591,7 +689,13 @@ function FounderNote() {
           </p>
           <blockquote className="border-accent flex flex-col gap-4 border-l-2 pl-6 text-base italic leading-[1.8] text-muted sm:text-lg">
             <p>
-              &ldquo;I watched good schools drown in software. Not for lack of trying — they had MIS
+              &ldquo;I paid my son&rsquo;s school fees through Peach Payments one afternoon — and his
+              Canvas access stayed locked for hours anyway. The payment didn&rsquo;t talk to the
+              access. Someone had to unlock it by hand. That&rsquo;s the moment this became personal,
+              not just professional.
+            </p>
+            <p>
+              I watched good schools drown in software. Not for lack of trying — they had MIS
               systems, gradebook tools, parent apps, fee platforms. Eight systems, and still someone
               maintaining a master spreadsheet by hand, because nothing talked to anything else.
             </p>
@@ -634,8 +738,9 @@ function FinalCta() {
         </Reveal>
         <Reveal delay={100}>
           <p className="text-muted max-w-xl text-base leading-7">
-            We are building with our first ten schools. No sales deck on the first call — 20 minutes
-            to understand your workflow and show you what Escolent does with it.
+            We&apos;re onboarding our very first schools now — this could be you. No sales deck on
+            the first call — 20 minutes to understand your workflow and show you what Escolent does
+            with it.
           </p>
         </Reveal>
         <Reveal delay={180}>
@@ -667,6 +772,7 @@ const FOOTER_LINKS = [
   { label: "What you get", href: "/#features" },
   { label: "How it works", href: "/#how" },
   { label: "Why it's different", href: "/#why" },
+  { label: "Pricing", href: "/#pricing" },
 ];
 
 function SiteFooter() {
@@ -682,7 +788,7 @@ function SiteFooter() {
           unoptimized
         />
         <p className="text-muted text-sm">
-          The AI-native School OS. One system, one login, one price.
+          The all-in-one School OS. One system, one login, transparent pricing.
         </p>
         <p className="text-subtle text-xs">
           © 2026 Escolent. All rights reserved. · POPIA &amp; GDPR compliant.

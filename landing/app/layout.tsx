@@ -16,35 +16,35 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://escolent.com"),
 
   title: {
-    default: "Escolent — The AI-native School OS",
+    default: "Escolent — One System for Everything Your School Runs",
     template: "%s | Escolent",
   },
   description:
-    "One system for student records, AI-drafted reports, attendance, gradebook, fees, lessons and the parent app. POPIA & GDPR compliant. Live in 72 hours.",
+    "Student records, AI-drafted reports (teacher-approved, always), attendance, gradebook, lessons, fees, and the parent app — one system. POPIA & GDPR compliant. Live in 72 hours.",
 
   openGraph: {
     type: "website",
     locale: "en_GB",
     url: "https://escolent.com",
     siteName: "Escolent",
-    title: "Escolent — The AI-native School OS",
+    title: "Escolent — One System for Everything Your School Runs",
     description:
-      "Stop running 8 tools. One system for records, reports, attendance, fees, lessons and the parent app. AI-native. POPIA & GDPR compliant. Live in 72 hours.",
+      "Stop running 8 tools. One system for records, reports, attendance, fees, lessons and the parent app — every AI report needs a teacher's approval first. POPIA & GDPR compliant. Live in 72 hours.",
     images: [
       {
         url: "/og-image.svg",
         width: 1200,
         height: 630,
-        alt: "Escolent — The AI-native School OS",
+        alt: "Escolent — One System for Everything Your School Runs",
       },
     ],
   },
 
   twitter: {
     card: "summary_large_image",
-    title: "Escolent — The AI-native School OS",
+    title: "Escolent — One System for Everything Your School Runs",
     description:
-      "Stop running 8 tools. One system for records, reports, attendance, fees, lessons and the parent app. AI-native. POPIA & GDPR compliant. Live in 72 hours.",
+      "Stop running 8 tools. One system for records, reports, attendance, fees, lessons and the parent app — every AI report needs a teacher's approval first. POPIA & GDPR compliant. Live in 72 hours.",
     images: ["/og-image.svg"],
   },
 
