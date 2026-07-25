@@ -68,7 +68,22 @@ groundedness=5 clears the gate, but warmth=3/specificity=4/tone=4 average to 3.6
 (<4) even though the floor (3) holds — the judge's own rationale calls it "only mild
 warmth and a bit of repetition," a real (if minor) quality note, not a rubric bug.
 
-This is the first honest baseline: same v4 prompt, corrected measurement. Not pushed
-to origin at this point — awaiting the Architect's call on whether 0.8 is the right
-threshold now that it's being measured against a rubric that isn't itself the noise
-source.
+This is the first honest baseline: same v4 prompt, corrected measurement.
+
+**Stability check (2 more real runs, zero changes), 2026-07-25:** run against the
+identical v4 prompt + fixed rubric to confirm the 95.2% wasn't a lucky roll of judge
+variance, before locking any threshold number against it.
+
+| Run | Passed | Rate | Failure(s) |
+|---|---|---|---|
+| 1 (the baseline above) | 20/21 | 95.2% | `ashcombe-004` |
+| 2 | 21/21 | 100% | none |
+| 3 | 20/21 | 95.2% | `ashcombe-004` |
+
+Tightly clustered (95.2–100%), never dropping below 95%, and both sub-100% runs fail
+the SAME example — not the judge bouncing across different examples run to run, which
+is what would actually signal a judge-consistency problem. Stable, not noise.
+
+**Threshold locked at 0.85 (2026-07-25),** replacing the 0.8 placeholder — see
+`../run.ts`'s `DEFAULT_THRESHOLD`. All three stability-check runs clear it
+comfortably (95.2%, 100%, 95.2%, all ≥85%).

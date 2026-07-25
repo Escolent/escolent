@@ -257,7 +257,7 @@ decision above):**
 - **AI call log: exists as schema** (`ai_generations`, `ai_content`) but **not yet
   confirmed logging model/tokens/cost/latency/human-corrected on every real call** —
   worth a specific check before calling this item done, not just the table's existence.
-- **Evals harness: built (2026-07-22), not yet run for real.** `lib/ai/evals/` —
+- **Evals harness: built (2026-07-22), run for real (2026-07-25).** `lib/ai/evals/` —
   21 examples for `report_card.comment`: 20 pulled from real active enrolments in
   Ashcombe Grange/Meridian International (`supabase/seed/export_eval_examples.py`,
   read-only, same discipline as `generate_synthetic_schools.py`), plus 1 hand-built
@@ -266,14 +266,18 @@ decision above):**
   clearly tagged `"synthetic": true` in the fixture rather than silently blended in.
   Grading is a two-tier hybrid: a zero-cost Tier 1 deterministic hard gate (word count,
   a fabricated-number heuristic, refusal markers, unrendered templates, student-name
-  presence) and a Tier 2 rubric judge — **Sonnet, not Haiku**, deliberately, so the
-  judge doesn't share the Haiku generator's own blind spots — scoring
-  groundedness/warmth/specificity/tone, pass = every axis ≥4/5.
-  `lib/ai/evals/run.test.ts` proves the runner's own logic against a fake Provider —
-  zero API spend, same pattern as `gateway.test.ts` — before any real token is spent.
-  Genuinely not yet done: an actual run against the live Anthropic API (still blocked
-  on credit) to get a real baseline pass rate; the current 80%-of-examples threshold is
-  a placeholder, to be tightened once that first real run exists.
+  presence — tolerant of a single-character spelling variant) and a Tier 2 rubric
+  judge — **Sonnet, not Haiku**, deliberately, so the judge doesn't share the Haiku
+  generator's own blind spots — scoring groundedness/warmth/specificity/tone. Pass
+  criterion (revised 2026-07-25): groundedness is a strict individual gate (≥4, no
+  exceptions); the other three axes pass together on their average (≥4) with a floor
+  (≥3) on each. `lib/ai/evals/run.test.ts` proves the runner's own logic against a
+  fake Provider — zero API spend, same pattern as `gateway.test.ts` — before any real
+  token is spent. Real baseline established after 4 prompt-iteration rounds (v1→v4,
+  ending on few-shot examples) plus a rubric fix (specificity graded relative to
+  input richness) — 3 stable real runs at 20–21/21 (95–100%). Threshold locked at
+  **0.85**, replacing the 0.8 placeholder. Full run-by-run history in
+  `lib/ai/evals/results/README.md`.
 
 **🏁 SHIP:** Spine live. Gateway live. Every AI call logged **with its cost**.
 

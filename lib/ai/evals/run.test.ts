@@ -188,7 +188,7 @@ describe('runEvals', () => {
       { generate, judge },
     );
 
-    // 1 of 2 passing = 50%, below the default 80% threshold.
+    // 1 of 2 passing = 50%, below the default 85% threshold.
     expect(result.passRate).toBe(0.5);
     expect(result.overallPass).toBe(false);
   });

@@ -41,13 +41,17 @@ export interface RunEvalsOptions {
   /** Default true. Set false to score on Tier 1 (deterministic) checks alone — zero
    * API spend for the judge call, useful for a quick, free sanity pass. */
   runJudge?: boolean;
-  /** Fraction of examples that must pass for the overall run to pass. Placeholder —
-   * per the Architect, to be tightened once a real live run gives something to
-   * calibrate against. */
+  /** Fraction of examples that must pass for the overall run to pass. Locked
+   * 2026-07-25 at 0.85, replacing the 0.8 placeholder — calibrated against three
+   * real, stable runs of prompt v4 with the corrected (relative-specificity,
+   * split-criterion) rubric: 20/21 (95.2%), 21/21 (100%), 20/21 (95.2%). Both
+   * sub-100% runs failed the same example (ashcombe-004), a genuine near-miss on
+   * warmth/tone, not judge noise bouncing across different examples — see
+   * lib/ai/evals/results/README.md for the full calibration record. */
   threshold?: number;
 }
 
-const DEFAULT_THRESHOLD = 0.8;
+const DEFAULT_THRESHOLD = 0.85;
 
 export async function runEvals(
   examples: EvalExample[],
