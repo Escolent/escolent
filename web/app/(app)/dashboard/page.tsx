@@ -24,6 +24,7 @@ const STEP_ORDER = ["fork", "class", "teacher", "students", "report"] as const;
 function resolveOnboardingCard(
   onboarding: OnboardingState | null,
   isEstablished: boolean,
+  hasStudents: boolean,
 ): OnboardingCard | null {
   if (onboarding?.completedAt) return null;
 
@@ -37,12 +38,25 @@ function resolveOnboardingCard(
   if (!onboarding && isEstablished) return null;
 
   const step = onboarding?.step ?? "fork";
+  const fork = onboarding?.choices?.fork;
 
-  // Still at the fork (never visited, saw it and chose "later", or chose
-  // "import" and hasn't been auto-advanced yet) — this is the "never
+  // Still at the fork (never visited, saw it and chose "later") — the "never
   // started" framing. Once "fresh" is chosen, `step` immediately advances
-  // past 'fork' (see chooseFork), so this branch naturally stops applying.
+  // past 'fork' (see chooseFork), so this branch naturally stops applying to
+  // that path. "import" ALSO stays at 'fork' by design (the import flow is
+  // deliberately decoupled from onboarding_state), so it needs its own
+  // framing once real students exist — this used to read as "never
+  // started" forever even after a real import, which is the Stage-7 gap
+  // this fixes. See onboarding/actions.ts's continueFromImport.
   if (step === "fork") {
+    if (fork === "import" && hasStudents) {
+      return {
+        heading: "Finish setting up your school",
+        body: "You've imported your students — create a class and enrol them to finish setup.",
+        href: "/onboarding",
+        cta: "Continue setup",
+      };
+    }
     return {
       heading: "Get your school set up",
       body: "A few quick questions to get your first class, students, and report card ready.",
@@ -85,7 +99,8 @@ export default async function DashboardPage() {
   ]);
 
   const isEstablished = (classCount ?? 0) > 0 && (studentCount ?? 0) > 0;
-  const card = resolveOnboardingCard(onboarding, isEstablished);
+  const hasStudents = (studentCount ?? 0) > 0;
+  const card = resolveOnboardingCard(onboarding, isEstablished, hasStudents);
 
   return (
     <div className="flex max-w-2xl flex-col gap-8 animate-fade-in">

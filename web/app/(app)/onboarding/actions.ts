@@ -206,6 +206,78 @@ export async function continueToReportStep(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Import-fork continuation — closes the real gap traced in Stage 7: a school
+// that picks "I already have records" at the fork lands at /import, commits
+// real students, and nothing ever advances `step` past 'fork' (the import
+// flow is deliberately decoupled from onboarding_state — see field-labels.ts
+// and review/actions.ts, neither touches this table). The dashboard's "Get
+// your school set up" card then shows forever.
+//
+// This is the ONLY new seam: a user-driven "continue setup" action, called
+// from a signpost on the import review page and from the fork screen once
+// students exist — never a side effect of committing an import row. The
+// commit hot-path (map/actions.ts, review/actions.ts) stays untouched.
+// ---------------------------------------------------------------------------
+
+// Idempotent — safe to call more than once (e.g. the review-page signpost
+// and the fork screen's own button could both be visible in different tabs).
+// Already done -> dashboard. Already past the fork -> just resume wherever
+// they are (no write). Only at 'fork' does this actually advance anything.
+export async function continueFromImport(): Promise<void> {
+  const membership = await getCurrentMembership();
+  const supabase = await createClient();
+  const state = await getOnboardingState(supabase, membership.schoolId, membership.userId);
+
+  if (state?.completedAt) {
+    redirect("/dashboard");
+  }
+
+  if (!state || state.step === "fork") {
+    await upsertOnboardingState(supabase, membership.schoolId, membership.userId, {
+      step: "class",
+      choices: { ...(state?.choices ?? {}), fork: "import" },
+    });
+  }
+
+  redirect("/onboarding");
+}
+
+// Import counterpart of submitStudentStep — the students already exist (the
+// import created them), so this step ENROLS rather than adds+enrols. Loops
+// enrolStudent UNCHANGED over every checked id, same one-existing-action-at-
+// a-time orchestration precedent as submitStudentStep. Not Promise.all: each
+// enrolStudent call is independently staff-gated and RLS-scoped, and a
+// sequential loop matches this codebase's existing per-row-independent
+// pattern (see review/actions.ts's commitAllClean).
+export async function enrolExistingStudents(formData: FormData): Promise<void> {
+  const membership = await getCurrentMembership();
+  const supabase = await createClient();
+  const state = await getOnboardingState(supabase, membership.schoolId, membership.userId);
+  const classId = state?.choices?.classId as string | undefined;
+
+  if (!classId) {
+    // Shouldn't happen (the class step always sets this), but never crash
+    // the wizard over missing state — send them back to create one.
+    await upsertOnboardingState(supabase, membership.schoolId, membership.userId, { step: "class" });
+    redirect("/onboarding");
+  }
+
+  const studentIds = formData
+    .getAll("student_id")
+    .map((v) => String(v))
+    .filter(Boolean);
+
+  for (const studentId of studentIds) {
+    const enrolForm = new FormData();
+    enrolForm.set("student_id", studentId);
+    enrolForm.set("class_id", classId);
+    await enrolStudent(enrolForm);
+  }
+
+  redirect("/onboarding");
+}
+
+// ---------------------------------------------------------------------------
 // Step "report" — reuses generateReport UNCHANGED. This is the deliberate
 // guarantee-preservation move: generateReport persists via the same
 // ai.run(..., persist) path the real report page uses, gated by the same

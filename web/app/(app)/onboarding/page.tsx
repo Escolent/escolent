@@ -10,10 +10,12 @@ import { cn } from "@/lib/utils";
 import {
   chooseFork,
   skipForNow,
+  continueFromImport,
   submitClassStep,
   submitTeacherSelf,
   submitTeacherInvite,
   submitStudentStep,
+  enrolExistingStudents,
   continueToReportStep,
   submitReportStep,
 } from "./actions";
@@ -22,6 +24,19 @@ interface EnrolledStudent {
   student_id: string;
   students: { first_name: string; last_name: string } | null;
 }
+
+interface UnenrolledStudent {
+  id: string;
+  first_name: string;
+  last_name: string;
+}
+
+// Cap on how many not-yet-enrolled students are offered as checkboxes on one
+// screen — generous for a v1 independent school's class size, but a school
+// that imported hundreds shouldn't get an unbounded checkbox wall. The rest
+// are enrolled anytime from the normal Students page (sidebar nav, unaffected
+// by onboarding).
+const ENROL_PICKER_LIMIT = 100;
 
 export default async function OnboardingPage() {
   const membership = await getCurrentMembership();
@@ -39,23 +54,56 @@ export default async function OnboardingPage() {
     case "report":
       return await ReportStep(membership, state);
     case "done":
-      return <DoneStep studentId={state?.choices?.studentId as string | undefined} />;
+      return (
+        <DoneStep
+          studentId={state?.choices?.studentId as string | undefined}
+          fork={state?.choices?.fork as string | undefined}
+        />
+      );
     case "fork":
     default:
-      return <ForkStep membership={membership} forkChoice={state?.choices?.fork as string | undefined} />;
+      return await ForkStep(membership, state?.choices?.fork as string | undefined);
   }
 }
 
-function ForkStep({
-  membership,
-  forkChoice,
-}: {
-  membership: CurrentMembership;
-  forkChoice?: string;
-}) {
-  // "import" already chosen — the import flow is the real next step, never
-  // re-ask the fork question.
+async function ForkStep(membership: CurrentMembership, forkChoice?: string) {
+  // "import" already chosen — the import flow (or, once real students exist,
+  // continuing setup from here) is the real next step, never re-ask the fork
+  // question.
   if (forkChoice === "import") {
+    const supabase = await createClient();
+    const { count: studentCount } = await supabase
+      .from("students")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", membership.schoolId)
+      .is("deleted_at", null);
+    const hasStudents = (studentCount ?? 0) > 0;
+
+    // Real students already committed — closes the Stage 7 gap: the import
+    // flow itself never advances `step` (deliberately decoupled from
+    // onboarding_state, see actions.ts's continueFromImport comment), so
+    // this is the first screen that notices and offers the real next step
+    // instead of looping back to /import forever.
+    if (hasStudents) {
+      return (
+        <div className="mx-auto flex max-w-lg flex-col gap-6 py-8 animate-fade-in">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              You&apos;ve imported your students.
+            </h1>
+            <p className="mt-2 text-sm text-muted">
+              Now let&apos;s create a class and enrol them, so you can write your first report.
+            </p>
+          </div>
+          <form action={continueFromImport}>
+            <button type="submit" className={`${BUTTON_PRIMARY} w-full justify-start`}>
+              Continue setup
+            </button>
+          </form>
+        </div>
+      );
+    }
+
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-6 py-8 animate-fade-in">
         <div>
@@ -158,6 +206,7 @@ function TeacherStep({ className }: { className?: string }) {
 async function StudentsStep(membership: CurrentMembership, state: OnboardingState | null) {
   const classId = state?.choices?.classId as string | undefined;
   const className = state?.choices?.className as string | undefined;
+  const isImportFork = state?.choices?.fork === "import";
   const supabase = await createClient();
 
   const { data: enrolled } = await supabase
@@ -170,14 +219,41 @@ async function StudentsStep(membership: CurrentMembership, state: OnboardingStat
 
   const hasAny = (enrolled?.length ?? 0) > 0;
 
+  // Import fork only: the students already exist (the import created them) —
+  // offer the ones not yet in THIS class as a pick-list rather than an
+  // add-student form. Bounded read (see ENROL_PICKER_LIMIT's own comment) so
+  // an unusually large roster still gets a usable screen, not a stalled
+  // query — the "+N more" note below is the honest disclosure of that cap.
+  let unenrolled: UnenrolledStudent[] = [];
+  let unenrolledOverflow = 0;
+  if (isImportFork) {
+    const enrolledIds = new Set((enrolled ?? []).map((e) => e.student_id));
+    const { data: allStudents } = await supabase
+      .from("students")
+      .select("id, first_name, last_name")
+      .eq("school_id", membership.schoolId)
+      .is("deleted_at", null)
+      .order("last_name", { ascending: true })
+      .limit(ENROL_PICKER_LIMIT + enrolledIds.size + 50)
+      .returns<UnenrolledStudent[]>();
+
+    const notYetEnrolled = (allStudents ?? []).filter((s) => !enrolledIds.has(s.id));
+    unenrolled = notYetEnrolled.slice(0, ENROL_PICKER_LIMIT);
+    unenrolledOverflow = Math.max(0, notYetEnrolled.length - ENROL_PICKER_LIMIT);
+  }
+
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-6 py-8 animate-fade-in">
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Add a few students to {className ?? "your class"}.
+          {isImportFork
+            ? `Enrol your imported students into ${className ?? "your class"}.`
+            : `Add a few students to ${className ?? "your class"}.`}
         </h1>
         <p className="mt-2 text-sm text-muted">
-          Each one is added and enrolled in one step — add as many as you like.
+          {isImportFork
+            ? "Pick a few to prove the loop — you can enrol the rest anytime from the Students page."
+            : "Each one is added and enrolled in one step — add as many as you like."}
         </p>
       </div>
 
@@ -194,13 +270,51 @@ async function StudentsStep(membership: CurrentMembership, state: OnboardingStat
         </ul>
       )}
 
-      <form action={submitStudentStep} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <Field label="First name" name="first_name" required className="flex-1" />
-        <Field label="Last name" name="last_name" required className="flex-1" />
-        <SubmitButton className={BUTTON_PRIMARY} pendingLabel="Adding…">
-          Add student
-        </SubmitButton>
-      </form>
+      {isImportFork ? (
+        unenrolled.length > 0 ? (
+          <form action={enrolExistingStudents} className="flex flex-col gap-3">
+            <input type="hidden" name="class_id" value={classId ?? ""} />
+            <fieldset className="flex flex-col gap-1 text-sm text-foreground">
+              <legend className="sr-only">Students to enrol</legend>
+              {unenrolled.map((s) => (
+                // py-2 gives the whole label a ≥44px tap height on mobile
+                // (design/DESIGN-SYSTEM.md §10) — same convention as the
+                // import upload page's entity-type radios.
+                <label
+                  key={s.id}
+                  className="flex items-center gap-2 rounded-md py-2 text-sm text-foreground hover:bg-surface-raised"
+                >
+                  <input
+                    type="checkbox"
+                    name="student_id"
+                    value={s.id}
+                    className="accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  />
+                  {s.first_name} {s.last_name}
+                </label>
+              ))}
+            </fieldset>
+            {unenrolledOverflow > 0 && (
+              <p className="text-xs text-subtle">
+                +{unenrolledOverflow} more — enrol the rest anytime from the Students page.
+              </p>
+            )}
+            <SubmitButton className={`${BUTTON_PRIMARY} self-start`} pendingLabel="Enrolling…">
+              Enrol selected
+            </SubmitButton>
+          </form>
+        ) : (
+          <p className="text-sm text-muted">Every imported student is already enrolled in this class.</p>
+        )
+      ) : (
+        <form action={submitStudentStep} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Field label="First name" name="first_name" required className="flex-1" />
+          <Field label="Last name" name="last_name" required className="flex-1" />
+          <SubmitButton className={BUTTON_PRIMARY} pendingLabel="Adding…">
+            Add student
+          </SubmitButton>
+        </form>
+      )}
 
       {hasAny && (
         <form action={continueToReportStep}>
@@ -271,7 +385,7 @@ async function ReportStep(membership: CurrentMembership, state: OnboardingState 
   );
 }
 
-function DoneStep({ studentId }: { studentId?: string }) {
+function DoneStep({ studentId, fork }: { studentId?: string; fork?: string }) {
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-6 py-8 animate-fade-in">
       <div>
@@ -279,7 +393,9 @@ function DoneStep({ studentId }: { studentId?: string }) {
           You&apos;re set up.
         </h1>
         <p className="mt-2 text-sm text-muted">
-          You&apos;ve created a class, added a student, and written your first report draft.
+          {fork === "import"
+            ? "You've created a class, enrolled an imported student, and written your first report draft."
+            : "You've created a class, added a student, and written your first report draft."}{" "}
           Nothing has been sent to a parent yet — a human still needs to review and approve the
           exact text.
         </p>

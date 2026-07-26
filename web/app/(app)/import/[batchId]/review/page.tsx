@@ -5,6 +5,8 @@ import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC, INPUT_BASE, SELECT_BASE } from "@/lib/styles";
 import { Alert } from "@/components/ui/alert";
+import { getOnboardingState } from "@/lib/onboarding/state";
+import { continueFromImport } from "@/app/(app)/onboarding/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { List, ListRow } from "@/components/ui/list";
 import { BlockingNotice, ConfidenceFlagRow } from "@/components/ui/suggestion";
@@ -142,6 +144,25 @@ export default async function ReviewImportPage({
   const targetFields: readonly string[] = isGuardianBatch ? GUARDIAN_TARGET_FIELDS : STUDENT_TARGET_FIELDS;
   const fieldLabels: Record<string, string> = isGuardianBatch ? GUARDIAN_FIELD_LABELS : FIELD_LABELS;
 
+  // The onboarding-continuation signpost — the import flow is deliberately
+  // decoupled from onboarding_state (see onboarding/actions.ts's
+  // continueFromImport comment), so this page never writes to that table.
+  // It only READS it, to notice a school that's mid-import-fork and now has
+  // real committed students, and point them at the real next step instead of
+  // the dead end this used to be (see the plan's Stage-7 trace). Shown
+  // regardless of THIS batch's entity_type — a guardian batch committed
+  // after an earlier student batch should still surface it.
+  let showContinueSetup = false;
+  const onboarding = await getOnboardingState(supabase, membership.schoolId, membership.userId);
+  if (onboarding?.choices?.fork === "import" && !onboarding.completedAt) {
+    const { count: studentCount } = await supabase
+      .from("students")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", membership.schoolId)
+      .is("deleted_at", null);
+    showContinueSetup = (studentCount ?? 0) > 0;
+  }
+
   const { data: rows } = await supabase
     .from("import_rows")
     .select("id, source_row_number, raw, mapped, status, confidence, error, committed_entity_id")
@@ -239,6 +260,18 @@ export default async function ReviewImportPage({
 
       {error && <Alert variant="error">{error}</Alert>}
       {notice && <Alert variant="notice">{notice}</Alert>}
+
+      {showContinueSetup && (
+        <div className={cn(CARD_STATIC, "flex flex-col gap-2 border-primary/30 bg-primary/5")}>
+          <h2 className="text-sm font-medium text-foreground">Nice — your students are imported.</h2>
+          <p className="text-sm text-muted">Next: create a class, enrol them, and write your first report.</p>
+          <form action={continueFromImport}>
+            <button type="submit" className={`${BUTTON_PRIMARY} mt-1 self-start`}>
+              Continue setup →
+            </button>
+          </form>
+        </div>
+      )}
 
       {/* The data-problem report — a plain count of what's actually wrong
           with this file, by category, across every row regardless of
