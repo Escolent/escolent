@@ -1,5 +1,6 @@
 import { logout } from "@/app/(auth)/logout/actions";
 import { getCurrentMembership, isAdminRole } from "@/lib/session";
+import { Logo } from "@/components/ui/logo";
 import { SidebarNav } from "./_components/sidebar-nav";
 import { MobileShell } from "./_components/mobile-shell";
 
@@ -36,7 +37,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="hidden w-60 shrink-0 flex-col justify-between bg-[var(--chrome)] px-4 py-6 md:flex">
         <div>
           <div className="mb-8 px-2">
-            <p className="text-lg font-semibold text-[color:var(--chrome-text-active)]">Escolent</p>
+            <div className="flex items-center gap-2">
+              <Logo variant="mark" tone="mono" size={22} decorative />
+              <p className="text-lg font-semibold text-[color:var(--chrome-text-active)]">
+                Escolent
+              </p>
+            </div>
             <p className="mt-0.5 text-sm text-[color:var(--chrome-text-inactive)]">
               {membership.schoolName}
             </p>

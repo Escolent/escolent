@@ -19,6 +19,7 @@
 // aria-expanded/aria-controls, body scroll is locked while open.
 import { useEffect, useId, useRef, useState } from "react";
 import { logout } from "@/app/(auth)/logout/actions";
+import { Logo } from "@/components/ui/logo";
 import { SidebarNav } from "./sidebar-nav";
 
 interface MobileShellProps {
@@ -89,7 +90,7 @@ export function MobileShell({ schoolName, email, role, canInvite }: MobileShellP
           <span className="h-[1.5px] w-4 rounded-full bg-white" />
           <span className="h-[1.5px] w-4 rounded-full bg-white" />
         </button>
-        <p className="text-sm font-semibold text-[color:var(--chrome-text-active)]">Escolent</p>
+        <Logo variant="mark" tone="mono" size={24} />
       </div>
 
       {open && (
@@ -112,7 +113,12 @@ export function MobileShell({ schoolName, email, role, canInvite }: MobileShellP
           >
             <div>
               <div className="mb-8 px-2">
-                <p className="text-lg font-semibold text-[color:var(--chrome-text-active)]">Escolent</p>
+                <div className="flex items-center gap-2">
+                  <Logo variant="mark" tone="mono" size={22} decorative />
+                  <p className="text-lg font-semibold text-[color:var(--chrome-text-active)]">
+                    Escolent
+                  </p>
+                </div>
                 <p className="mt-0.5 text-sm text-[color:var(--chrome-text-inactive)]">{schoolName}</p>
               </div>
               <SidebarNav canInvite={canInvite} onNavigate={() => setOpen(false)} />
