@@ -11,6 +11,11 @@ interface OnboardingCard {
   cta: string;
 }
 
+// The five real steps a fresh-path wizard session moves through, in order —
+// used only to render "step N of 5"; `step` itself stays the source of
+// truth (see web/lib/onboarding/state.ts), this is purely display.
+const STEP_ORDER = ["fork", "class", "teacher", "students", "report"] as const;
+
 // Replaces the old static, count-derived 3-step checklist (create a class →
 // add a student → enrol) with the real onboarding_state machine (migration
 // 20260726120000) — a school that later drops to 0 students no longer
@@ -31,20 +36,27 @@ function resolveOnboardingCard(
   // card; it never fabricates a completed_at or blocks anything else.
   if (!onboarding && isEstablished) return null;
 
-  if (onboarding?.choices?.fork === "fresh") {
+  const step = onboarding?.step ?? "fork";
+
+  // Still at the fork (never visited, saw it and chose "later", or chose
+  // "import" and hasn't been auto-advanced yet) — this is the "never
+  // started" framing. Once "fresh" is chosen, `step` immediately advances
+  // past 'fork' (see chooseFork), so this branch naturally stops applying.
+  if (step === "fork") {
     return {
-      heading: "You're set up to start fresh.",
-      body: "The guided steps for your first class, students, and report card are coming very soon. In the meantime, you can create a class yourself whenever you're ready.",
-      href: "/classes",
-      cta: "Go to Classes",
+      heading: "Get your school set up",
+      body: "A few quick questions to get your first class, students, and report card ready.",
+      href: "/onboarding",
+      cta: "Get started",
     };
   }
 
+  const stepNumber = STEP_ORDER.indexOf(step as (typeof STEP_ORDER)[number]) + 1;
   return {
-    heading: "Get your school set up",
-    body: "A few quick questions to get your first class, students, and report card ready.",
+    heading: "Pick up where you left off",
+    body: `Step ${stepNumber} of ${STEP_ORDER.length} — get your first class, students, and report card ready.`,
     href: "/onboarding",
-    cta: "Get started",
+    cta: "Continue setup",
   };
 }
 
