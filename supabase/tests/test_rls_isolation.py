@@ -1165,3 +1165,129 @@ def test_staff_can_delete_import_tables_same_school(conn, seed: Seed, table: str
     query = sql.SQL("delete from public.{} where id = %s").format(sql.Identifier(table))
     affected = act(conn, seed.staff_a_user, query, (target_id,), fetch=False)
     assert affected == 1, f"Staff could not delete their own school's row in {table}"
+
+
+# ---------------------------------------------------------------------------
+# 9. onboarding_state -- per-user isolation WITHIN the same school, not just
+# cross-school. Added for migration 20260726120000_onboarding_state.sql.
+#
+# This table's RLS is deliberately stricter than every table in
+# SCHOOL_SCOPED_TABLES: two members of the SAME school must not be able to
+# read or write each other's wizard progress, unlike classes/students/
+# invites, which any staff member of the school can read. check_rls_coverage
+# proves the structure (RLS enabled+forced, no wide-open policy, anon has no
+# grant) -- it cannot prove that the per-user clause actually does anything
+# beyond the tenant clause every other table already has. Only a real
+# impersonated session, with a second SAME-SCHOOL user as the attacker, can
+# prove that.
+#
+# Each test inserts its own row via act() (impersonated, so the insert
+# itself already goes through the INSERT policy under test) rather than
+# relying on the shared `seed` fixture -- onboarding_state did not exist when
+# `seed` was written, and per-test insertion keeps each test's row fully
+# contained in that test's own savepoint (see the _test_savepoint fixture),
+# with no risk of the unique (school_id, user_id) index colliding across
+# tests.
+# ---------------------------------------------------------------------------
+
+
+def test_staff_can_insert_and_read_their_own_onboarding_state(conn, seed: Seed):
+    act(
+        conn, seed.staff_a_user,
+        "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'class')",
+        (seed.school_a, seed.staff_a_user), fetch=False,
+    )
+    rows = act(
+        conn, seed.staff_a_user,
+        "select step from public.onboarding_state where school_id = %s and user_id = %s",
+        (seed.school_a, seed.staff_a_user),
+    )
+    assert rows == [("class",)]
+
+
+def test_same_school_member_cannot_select_another_users_onboarding_state(conn, seed: Seed):
+    act(
+        conn, seed.staff_a_user,
+        "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'teacher')",
+        (seed.school_a, seed.staff_a_user), fetch=False,
+    )
+    # owner_a_user is a DIFFERENT user in the SAME school (school_a) -- not a
+    # cross-school actor. If this returned staff_a's row, the per-user clause
+    # would be doing nothing beyond the tenant clause.
+    rows = act(
+        conn, seed.owner_a_user,
+        "select step from public.onboarding_state where school_id = %s and user_id = %s",
+        (seed.school_a, seed.staff_a_user),
+    )
+    assert rows == [], f"School A's owner could read staff_a's own onboarding_state row: {rows}"
+
+
+def test_same_school_member_cannot_update_another_users_onboarding_state(conn, seed: Seed):
+    act(
+        conn, seed.staff_a_user,
+        "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'students')",
+        (seed.school_a, seed.staff_a_user), fetch=False,
+    )
+    affected = act(
+        conn, seed.owner_a_user,
+        "update public.onboarding_state set step = 'done' where school_id = %s and user_id = %s",
+        (seed.school_a, seed.staff_a_user), fetch=False,
+    )
+    assert affected == 0, "School A's owner updated staff_a's own onboarding_state row"
+
+
+def test_same_school_member_cannot_insert_onboarding_state_row_for_another_user(conn, seed: Seed):
+    # owner_a_user attempting to insert a row with user_id = staff_a_user --
+    # the WITH CHECK's `user_id = auth.uid()` clause must reject this even
+    # though both actors are members of the same school.
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'class')",
+            (seed.school_a, seed.staff_a_user), fetch=False,
+        )
+
+
+def test_school_a_staff_cannot_select_school_b_onboarding_state(conn, seed: Seed):
+    act(
+        conn, seed.staff_b_user,
+        "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'fork')",
+        (seed.school_b, seed.staff_b_user), fetch=False,
+    )
+    rows = act(
+        conn, seed.staff_a_user,
+        "select step from public.onboarding_state where school_id = %s",
+        (seed.school_b,),
+    )
+    assert rows == [], f"School A's staff could read School B's onboarding_state rows: {rows}"
+
+
+def test_cannot_insert_onboarding_state_for_a_school_you_are_not_a_member_of(conn, seed: Seed):
+    # Own user_id, but a FOREIGN school_id -- the is_school_member() clause
+    # must reject this independently of the user_id clause, so both halves
+    # of the two-part WITH CHECK are proven, not just one.
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.staff_a_user,
+            "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'fork')",
+            (seed.school_b, seed.staff_a_user), fetch=False,
+        )
+
+
+def test_no_delete_policy_denies_deleting_own_onboarding_state(conn, seed: Seed):
+    # DELETE was never granted to `authenticated` on this table (belt) and no
+    # DELETE policy exists either (suspenders) -- even the row's OWN
+    # user/school combination cannot be deleted. A permission-denied error
+    # (missing GRANT) is expected here, not a silent zero-rows-affected --
+    # that is the cheapest-lock pattern this migration deliberately chose.
+    act(
+        conn, seed.staff_a_user,
+        "insert into public.onboarding_state (school_id, user_id, step) values (%s, %s, 'fork')",
+        (seed.school_a, seed.staff_a_user), fetch=False,
+    )
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.staff_a_user,
+            "delete from public.onboarding_state where school_id = %s and user_id = %s",
+            (seed.school_a, seed.staff_a_user), fetch=False,
+        )
