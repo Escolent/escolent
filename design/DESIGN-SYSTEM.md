@@ -259,7 +259,7 @@ the interior stays exactly as austere as §1/§5.1 already specify.
 #081327` (gradient floor), `--auth-radial` (static, arbitrary-value only — same convention
 as `--overlay`, not a `@theme` colour token).
 
-### 2.6 Propose-and-confirm suggestion tiers — tokens only (component: §6.6, pending)
+### 2.6 Propose-and-confirm suggestion tiers — component: §6.6, Status: BUILT
 
 **New in v1.2.** The confidence *category* a mapping/match proposal falls into — not the
 numeric score, which stays plain Geist Mono — gets its own colour-and-label pairing,
@@ -273,10 +273,8 @@ mapped onto existing status colours so no new hue enters the palette:
 | `SIGNAL` | `--tier-signal` | `var(--border-strong)` | matched by inferred value pattern, lowest trust |
 
 Registered as `@theme` colours (`--color-tier-*`) so `bg-tier-exact/10 text-tier-exact`
-etc. work like any other status colour. **Tokens only, landed ahead of the component that
-consumes them** — the full Suggestion component (tier badge, confidence, rationale,
-advisory-vs-blocking split, auto-fix diff) is a separate, larger build; see the changelog
-for when it ships.
+etc. work like any other status colour. The consuming component is `<TierBadge>` +
+`web/components/ui/suggestion.tsx` — see §6.6.
 
 ---
 
@@ -559,6 +557,35 @@ checklist for the next new component.
 selects, file inputs, radios use `focus-visible:` (keyboard-only ring). Text inputs and
 textareas use plain `focus:` — a ring on mouse click is expected there, you're about to
 type. Both use `--ring` on light surfaces, `--chrome-ring` inside the drawer/rail (§2.2.1).
+
+### 6.6 Propose-and-confirm shared grammar — Status: BUILT → `web/components/ui/tier-badge.tsx`, `web/components/ui/suggestion.tsx`
+
+The vocabulary the migration agent's map/review screens use to show a machine guess and let
+a human confirm or correct it, built once and shared rather than reimplemented per screen.
+
+| Component | File | Used by |
+|---|---|---|
+| `<TierBadge>` | `components/ui/tier-badge.tsx` | colour+label pill for a `MappingTier` (§2.6). Solid fill for `exact`/`alias`/`fuzzy`; `value-signal` gets a dashed outline instead of a fourth solid hue — the same "tentative" visual language as a draft's dashed state-accent (§2.3) |
+| `<ProposalSuggestion>` | `components/ui/suggestion.tsx` | map screen — one column header's top mapping guess: tier badge + Geist Mono confidence + the always-visible rationale string (`"exact match"`, `"fuzzy match (92%) of 'last_name'"`) |
+| `<ConfidenceFlagRow>` | `components/ui/suggestion.tsx` | review screen — one fired `ConfidenceFlag`/`GuardianConfidenceFlag`. Three visual states, not two: advisory (`warning`, unchanged from before), blocking (`danger` + a lock glyph — `blocksCommit: true`, previously invisible to a human), and auto-fixed (muted, `border-border`), with a before→after diff line when the auto-fix genuinely still has something to show |
+| `<BlockingNotice>` | `components/ui/suggestion.tsx` | review screen — a compact line above "Approve & commit" when the row has a blocking flag |
+
+**Deliberate deviation, reasoned through, not an oversight:** a blocking flag does **not**
+disable "Approve & commit". The review screen is a plain server-rendered form with no
+client-side reactivity — flags are recomputed at render time from the row's current DB
+value, so a disabled button would trap a human mid-fix: they edit the value, but the button
+(and the flags beside it) still reflect the pre-edit state until they submit, and a disabled
+button can never be clicked to submit that fix. The real gate stays
+`review/actions.ts` re-checking `blocksCommit` on the just-submitted values at commit time,
+unchanged; only the colour/glyph/notice are new.
+
+**Known-dormant-by-design:** the auto-fix diff compares the row's live-recomputed `mapped`
+against `cleaned`. Under `map/actions.ts`'s current persistence (it stores the already-
+cleaned result as `import_rows.mapped`), those two are identical by the time a row reaches
+the review screen, so the diff line correctly renders nothing in the common case — the fix
+already happened and was saved. The comparison is still live (not hardcoded off) so it
+surfaces a real diff if that persistence choice ever changes, rather than needing this
+component revisited.
 
 ---
 

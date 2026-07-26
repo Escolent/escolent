@@ -7,6 +7,7 @@ import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC, INPU
 import { Alert } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { List, ListRow } from "@/components/ui/list";
+import { BlockingNotice, ConfidenceFlagRow } from "@/components/ui/suggestion";
 import {
   checkRow,
   STUDENT_TARGET_FIELDS,
@@ -53,12 +54,6 @@ interface RecomputedRow {
   flags: (ConfidenceFlag | GuardianConfidenceFlag)[];
   cleaned: Record<string, string>;
   status: "mapped" | "quarantined";
-}
-
-function severityClasses(severity: ConfidenceFlag["severity"]): string {
-  return severity === "flag"
-    ? "border-warning/30 bg-warning/5 text-warning"
-    : "border-border bg-surface-raised text-muted";
 }
 
 function FieldInput({
@@ -378,6 +373,7 @@ function RowCard({
   fieldLabels: Record<string, string>;
 }) {
   const displayName = `${cleaned.first_name ?? ""} ${cleaned.last_name ?? ""}`.trim() || "(no name)";
+  const hasBlockingFlag = flags.some((f) => f.severity === "flag" && f.blocksCommit);
 
   return (
     <div className={cn(CARD_STATIC, "flex flex-col gap-3")}>
@@ -391,9 +387,12 @@ function RowCard({
       {flags.length > 0 && (
         <ul className="flex flex-col gap-1">
           {flags.map((f, i) => (
-            <li key={i} className={cn("rounded-md border px-3 py-1.5 text-xs", severityClasses(f.severity))}>
-              {f.message}
-            </li>
+            <ConfidenceFlagRow
+              key={i}
+              flag={f}
+              before={f.field ? row.mapped?.[f.field] : undefined}
+              after={f.field ? cleaned[f.field] : undefined}
+            />
           ))}
         </ul>
       )}
@@ -419,6 +418,7 @@ function RowCard({
               </label>
             ))}
           </div>
+          {hasBlockingFlag && <BlockingNotice />}
           <SubmitButton className={cn(BUTTON_SECONDARY, "self-start")} pendingLabel="Committing…">
             Approve &amp; commit
           </SubmitButton>

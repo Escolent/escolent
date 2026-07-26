@@ -5,6 +5,7 @@ import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC, SELECT_BASE } from "@/lib/styles";
 import { Alert } from "@/components/ui/alert";
+import { ProposalSuggestion } from "@/components/ui/suggestion";
 import { REQUIRED_TARGET_FIELDS, STUDENT_TARGET_FIELDS } from "@/lib/import/confidence";
 import { GUARDIAN_REQUIRED_FIELDS, GUARDIAN_TARGET_FIELDS } from "@/lib/import/guardian-fields";
 import { FIELD_LABELS, GUARDIAN_FIELD_LABELS } from "@/lib/import/field-labels";
@@ -168,11 +169,7 @@ export default async function MapImportPage({
                       ))}
                     </select>
                   </div>
-                  {top && (
-                    <p className="text-left text-xs text-subtle sm:text-right">
-                      Guessed {fieldLabels[top.targetField]} — {top.rationale}
-                    </p>
-                  )}
+                  {top && <ProposalSuggestion proposal={top} label={fieldLabels[top.targetField]} />}
                 </div>
               );
             })}
