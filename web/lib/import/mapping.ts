@@ -12,6 +12,20 @@ export function normalizeHeader(header: string): string {
   return header.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
 }
 
+/** Tier 1 (exact match) core, generalized over any entity's target-field
+ * list — added for the guardian slice, which needs the exact same "is the
+ * header literally one of my target field names" check against its OWN
+ * (narrower) field list. `guessTargetField` below is now a thin wrapper over
+ * this for students, so there is one implementation, not two copies. */
+export function guessTargetFieldGeneric<TField extends string>(
+  header: string,
+  candidateFields: readonly TField[],
+): TField | "" {
+  const normalized = normalizeHeader(header);
+  const match = candidateFields.find((f) => f === normalized);
+  return match ?? "";
+}
+
 /** A defaultValue guess for the mapping dropdown — if a CSV header is
  * literally (up to case/punctuation) one of the `students` target field
  * names, pre-select it rather than making a human re-pick something
@@ -26,9 +40,23 @@ export function normalizeHeader(header: string): string {
  * correctly returning "") stays valid: alias/fuzzy matching lives entirely
  * in the proposer, not here. */
 export function guessTargetField(header: string): StudentTargetField | "" {
-  const normalized = normalizeHeader(header);
-  const match = STUDENT_TARGET_FIELDS.find((f) => f === normalized);
-  return match ?? "";
+  return guessTargetFieldGeneric(header, STUDENT_TARGET_FIELDS);
+}
+
+/** The header -> target-field assignment part of `buildMappedRow`, with no
+ * opinion on `source_system` fallback — generalized so the guardian slice
+ * (whose `source_system` fallback behaves identically, just over a
+ * different field list) can reuse this instead of re-deriving it. */
+export function buildMappedRowGeneric<TField extends string>(
+  raw: Record<string, string>,
+  headerToTarget: Partial<Record<string, TField | "">>,
+): Partial<Record<TField, string>> {
+  const mapped: Partial<Record<TField, string>> = {};
+  for (const [header, target] of Object.entries(headerToTarget)) {
+    if (!target) continue;
+    mapped[target as TField] = raw[header] ?? "";
+  }
+  return mapped;
 }
 
 /**
@@ -47,11 +75,7 @@ export function buildMappedRow(
   headerToTarget: Partial<Record<string, StudentTargetField | "">>,
   batchSourceSystem: string,
 ): MappedStudentRow {
-  const mapped: MappedStudentRow = {};
-  for (const [header, target] of Object.entries(headerToTarget)) {
-    if (!target) continue;
-    mapped[target] = raw[header] ?? "";
-  }
+  const mapped: MappedStudentRow = buildMappedRowGeneric(raw, headerToTarget);
   if (!mapped.source_system || mapped.source_system.trim() === "") {
     mapped.source_system = batchSourceSystem;
   }

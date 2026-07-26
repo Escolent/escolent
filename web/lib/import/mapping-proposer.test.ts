@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { STUDENT_TARGET_FIELDS } from "./confidence";
-import { compareProposals, createRuleBasedMappingProposer, type MappingProposal } from "./mapping-proposer";
+import { GUARDIAN_TARGET_FIELDS } from "./guardian-fields";
+import {
+  compareProposals,
+  createGuardianMappingProposer,
+  createRuleBasedMappingProposer,
+  type MappingProposal,
+} from "./mapping-proposer";
 
 const proposer = createRuleBasedMappingProposer();
+const guardianProposer = createGuardianMappingProposer();
 
 async function propose(header: string) {
   return proposer.proposeMapping(header, [], STUDENT_TARGET_FIELDS);
+}
+
+async function proposeGuardian(header: string) {
+  return guardianProposer.proposeMapping(header, [], GUARDIAN_TARGET_FIELDS);
 }
 
 describe("createRuleBasedMappingProposer — Tier 1 (exact, via guessTargetField)", () => {
@@ -136,5 +147,32 @@ describe("realistic legacy-SIS header variants (hand-authored fixture)", () => {
   it.each(cases)("maps %s -> %s", async (header, expectedField) => {
     const [top] = await propose(header);
     expect(top?.targetField).toBe(expectedField);
+  });
+});
+
+describe("createGuardianMappingProposer — guardian slice reuses the same tiered engine over its own field list", () => {
+  it("proposes exact matches for guardian-only fields with no students-side analog", async () => {
+    const [top] = await proposeGuardian("student_external_id");
+    expect(top).toMatchObject({ targetField: "student_external_id", tier: "exact" });
+  });
+
+  it("maps common guardian-CSV header variants via the guardian alias dictionary", async () => {
+    await expect(proposeGuardian("Parent Email")).resolves.toMatchObject([{ targetField: "email", tier: "alias" }]);
+    await expect(proposeGuardian("Cell")).resolves.toMatchObject([{ targetField: "phone", tier: "alias" }]);
+    await expect(proposeGuardian("Child ID")).resolves.toMatchObject([
+      { targetField: "student_external_id", tier: "alias" },
+    ]);
+  });
+
+  it("never proposes a student-only field (dob, gender, ...) that guardians don't have", async () => {
+    const [top] = await proposeGuardian("Date of Birth");
+    // "dob"/"date_of_birth" isn't in GUARDIAN_TARGET_FIELDS at all, so this
+    // must come back empty rather than accidentally matching some other
+    // guardian field via fuzzy/alias leakage across entity boundaries.
+    expect(top).toBeUndefined();
+  });
+
+  it("does not hallucinate a field for a genuinely guardian-unrelated header", async () => {
+    await expect(proposeGuardian("Locker Number")).resolves.toEqual([]);
   });
 });

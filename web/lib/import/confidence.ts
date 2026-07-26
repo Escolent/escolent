@@ -71,23 +71,40 @@ export type FlagCategory =
   | "leaked_note"
   | "impossible_dob"
   | "admission_date_issue"
-  | "possible_duplicate";
+  | "possible_duplicate"
+  // --- Guardian-only categories (guardian-confidence.ts) -------------------
+  // Kept in this SAME shared union (rather than a separate type) so
+  // FLAG_CATEGORY_LABELS and any UI that renders "what we found" by category
+  // has one closed set to work against regardless of which entity a batch
+  // is importing — see field-labels.ts.
+  | "placeholder_value"
+  | "missing_contact"
+  | "possible_duplicate_guardian"
+  | "unresolved_student"
+  | "ambiguous_student";
 
-export interface ConfidenceFlag {
+/** Generic base for a confidence flag, parameterized by which entity's
+ * target-field type `field` refers to. `ConfidenceFlag` below is just this
+ * bound to `StudentTargetField` — every existing usage of `ConfidenceFlag`
+ * keeps compiling and behaving identically. guardian-confidence.ts binds the
+ * same base to `GuardianTargetField` instead of duplicating this shape. */
+export interface ConfidenceFlagBase<TField extends string> {
   category: FlagCategory;
   severity: FlagSeverity;
   message: string;
-  field?: StudentTargetField;
+  field?: TField;
   /**
-   * True only for `missing_required` — this is the one category that isn't
-   * just "get a human to look at it", it's "this literally cannot be
-   * inserted" (first_name/last_name are NOT NULL on `students`). The commit
-   * action re-checks this directly, on the CURRENT (possibly just-edited)
-   * values, rather than trusting a status computed earlier — see
-   * `web/app/(app)/import/[batchId]/review/actions.ts`.
+   * True only for the one category per entity that isn't just "get a human
+   * to look at it", it's "this literally cannot be inserted" (e.g.
+   * first_name/last_name are NOT NULL on `students`/`guardians`). The
+   * commit action re-checks this directly, on the CURRENT (possibly
+   * just-edited) values, rather than trusting a status computed earlier —
+   * see `web/app/(app)/import/[batchId]/review/actions.ts`.
    */
   blocksCommit?: boolean;
 }
+
+export type ConfidenceFlag = ConfidenceFlagBase<StudentTargetField>;
 
 export interface DuplicateCandidate {
   // Deliberately NOT trimmed/normalized by the caller — see the comment on
@@ -127,7 +144,11 @@ function ageYears(from: Date, to: Date): number {
   return (to.getTime() - from.getTime()) / MS_PER_YEAR;
 }
 
-function hasCasingAnomaly(name: string): boolean {
+/** Exported (not just used internally) so guardian-confidence.ts can reuse
+ * the exact same "does this look like ALL CAPS or all lowercase, not a
+ * short/non-alphabetic token" rule for guardian first/last names, rather
+ * than re-deriving it. */
+export function hasCasingAnomaly(name: string): boolean {
   const trimmed = name.trim();
   if (trimmed.length <= 1) return false;
   if (!/[a-zA-Z]/.test(trimmed)) return false;

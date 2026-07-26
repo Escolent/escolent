@@ -11,8 +11,15 @@ import {
   type DuplicateCandidate,
   type MappedStudentRow,
 } from "@/lib/import/confidence";
-import { FIELD_LABELS, FLAG_CATEGORY_LABELS } from "@/lib/import/field-labels";
+import {
+  checkGuardianRow,
+  type GuardianConfidenceFlag,
+  type GuardianDuplicateCandidate,
+} from "@/lib/import/guardian-confidence";
+import { GUARDIAN_TARGET_FIELDS, type MappedGuardianRow } from "@/lib/import/guardian-fields";
+import { FIELD_LABELS, FLAG_CATEGORY_LABELS, GUARDIAN_FIELD_LABELS } from "@/lib/import/field-labels";
 import { fetchDuplicateCandidates } from "@/lib/import/students-context";
+import { resolveStudentsForBatch } from "@/lib/import/guardian-resolution";
 import { approveRow, commitAllClean, undoImport } from "./actions";
 
 const ENROLLMENT_STATUS_OPTIONS = ["applicant", "enrolled", "withdrawn", "alumnus"] as const;
@@ -21,17 +28,28 @@ interface BatchRow {
   id: string;
   source_system: string;
   row_count: number | null;
+  entity_type: "students" | "guardians";
 }
 
 interface ImportRowFull {
   id: string;
   source_row_number: number | null;
   raw: Record<string, string>;
-  mapped: MappedStudentRow | null;
+  mapped: Record<string, string> | null;
   status: "pending" | "mapped" | "quarantined" | "committed";
   confidence: number | null;
   error: string | null;
   committed_entity_id: string | null;
+}
+
+/** Common shape both entities' recomputed rows reduce to, so the shared
+ * partition/render logic below doesn't need to know which entity it's
+ * looking at. */
+interface RecomputedRow {
+  row: ImportRowFull;
+  flags: (ConfidenceFlag | GuardianConfidenceFlag)[];
+  cleaned: Record<string, string>;
+  status: "mapped" | "quarantined";
 }
 
 function severityClasses(severity: ConfidenceFlag["severity"]): string {
@@ -40,8 +58,16 @@ function severityClasses(severity: ConfidenceFlag["severity"]): string {
     : "border-border bg-surface-raised text-muted";
 }
 
-function FieldInput({ field, value }: { field: (typeof STUDENT_TARGET_FIELDS)[number]; value: string }) {
-  if (field === "enrollment_status") {
+function FieldInput({
+  field,
+  value,
+  isGuardianBatch,
+}: {
+  field: string;
+  value: string;
+  isGuardianBatch: boolean;
+}) {
+  if (!isGuardianBatch && field === "enrollment_status") {
     return (
       <select
         name={field}
@@ -59,11 +85,23 @@ function FieldInput({ field, value }: { field: (typeof STUDENT_TARGET_FIELDS)[nu
       </select>
     );
   }
+  if (isGuardianBatch && field === "is_primary") {
+    return (
+      <select
+        name={field}
+        defaultValue={value.trim().toLowerCase() === "true" ? "true" : "false"}
+        className="rounded-md border border-border bg-surface px-2 py-1 text-sm"
+      >
+        <option value="false">No</option>
+        <option value="true">Yes</option>
+      </select>
+    );
+  }
   return (
     <input
       name={field}
       defaultValue={value}
-      type={field === "dob" || field === "admission_date" ? "date" : "text"}
+      type={!isGuardianBatch && (field === "dob" || field === "admission_date") ? "date" : "text"}
       className="rounded-md border border-border bg-surface px-2 py-1 text-sm"
     />
   );
@@ -85,7 +123,7 @@ export default async function ReviewImportPage({
 
   const { data: batch } = await supabase
     .from("import_batches")
-    .select("id, source_system, row_count")
+    .select("id, source_system, row_count, entity_type")
     .eq("id", batchId)
     .maybeSingle<BatchRow>();
 
@@ -101,6 +139,10 @@ export default async function ReviewImportPage({
       </div>
     );
   }
+
+  const isGuardianBatch = batch.entity_type === "guardians";
+  const targetFields: readonly string[] = isGuardianBatch ? GUARDIAN_TARGET_FIELDS : STUDENT_TARGET_FIELDS;
+  const fieldLabels: Record<string, string> = isGuardianBatch ? GUARDIAN_FIELD_LABELS : FIELD_LABELS;
 
   const { data: rows } = await supabase
     .from("import_rows")
@@ -120,42 +162,69 @@ export default async function ReviewImportPage({
   // makes the summary and per-row flag list correct even after a human
   // edits a value here: fix the ALL CAPS name, the casing flag disappears
   // from this render without needing a second mapping pass.
-  const existingStudents: DuplicateCandidate[] = await fetchDuplicateCandidates(supabase, membership.schoolId);
-  const siblingCandidates: DuplicateCandidate[] = allRows.map((r) => ({
-    firstName: r.mapped?.first_name ?? "",
-    lastName: r.mapped?.last_name ?? "",
-    dob: r.mapped?.dob ?? "",
-  }));
-
   const categoryCounts: Record<string, number> = {};
-  const recomputed = allRows.map((row, index) => {
-    const siblings = siblingCandidates.filter((_, j) => j !== index);
-    const result = checkRow(row.mapped ?? {}, siblings, existingStudents);
-    for (const f of result.flags) {
-      categoryCounts[f.category] = (categoryCounts[f.category] ?? 0) + 1;
-    }
-    return { row, ...result };
-  });
+  let recomputed: RecomputedRow[];
+
+  if (isGuardianBatch) {
+    const mappedRows = allRows.map((r) => (r.mapped ?? {}) as MappedGuardianRow);
+    const siblingCandidates: GuardianDuplicateCandidate[] = mappedRows.map((mapped) => ({
+      firstName: mapped.first_name ?? "",
+      lastName: mapped.last_name ?? "",
+      externalId: mapped.external_id ?? "",
+    }));
+    const studentExternalIds = mappedRows.map((mapped) => mapped.student_external_id ?? "");
+    const resolutions = await resolveStudentsForBatch(supabase, membership.schoolId, studentExternalIds);
+
+    recomputed = allRows.map((row, index) => {
+      const mapped = mappedRows[index];
+      const siblings = siblingCandidates.filter((_, j) => j !== index);
+      const studentExternalId = (mapped.student_external_id ?? "").trim();
+      const studentResolution = studentExternalId ? (resolutions.get(studentExternalId) ?? null) : null;
+      const result = checkGuardianRow(mapped, { siblings, studentResolution });
+      for (const f of result.flags) {
+        categoryCounts[f.category] = (categoryCounts[f.category] ?? 0) + 1;
+      }
+      return { row, flags: result.flags, cleaned: result.cleaned, status: result.status };
+    });
+  } else {
+    const existingStudents: DuplicateCandidate[] = await fetchDuplicateCandidates(supabase, membership.schoolId);
+    const mappedRows = allRows.map((r) => (r.mapped ?? {}) as MappedStudentRow);
+    const siblingCandidates: DuplicateCandidate[] = mappedRows.map((mapped) => ({
+      firstName: mapped.first_name ?? "",
+      lastName: mapped.last_name ?? "",
+      dob: mapped.dob ?? "",
+    }));
+
+    recomputed = allRows.map((row, index) => {
+      const mapped = mappedRows[index];
+      const siblings = siblingCandidates.filter((_, j) => j !== index);
+      const result = checkRow(mapped, siblings, existingStudents);
+      for (const f of result.flags) {
+        categoryCounts[f.category] = (categoryCounts[f.category] ?? 0) + 1;
+      }
+      return { row, flags: result.flags, cleaned: result.cleaned, status: result.status };
+    });
+  }
 
   const quarantined = recomputed.filter((r) => r.row.status !== "committed" && r.status === "quarantined");
   const clean = recomputed.filter((r) => r.row.status !== "committed" && r.status === "mapped");
   const committed = recomputed.filter((r) => r.row.status === "committed");
 
-  const committedStudentIds = committed
+  const committedEntityIds = committed
     .map((r) => r.row.committed_entity_id)
     .filter((id): id is string => Boolean(id));
 
-  let activeStudentIds = new Set<string>();
-  if (committedStudentIds.length > 0) {
-    const { data: activeStudents } = await supabase
-      .from("students")
+  let activeEntityIds = new Set<string>();
+  if (committedEntityIds.length > 0) {
+    const { data: activeEntities } = await supabase
+      .from(isGuardianBatch ? "guardians" : "students")
       .select("id")
-      .in("id", committedStudentIds)
+      .in("id", committedEntityIds)
       .is("deleted_at", null)
       .returns<{ id: string }[]>();
-    activeStudentIds = new Set((activeStudents ?? []).map((s) => s.id));
+    activeEntityIds = new Set((activeEntities ?? []).map((s) => s.id));
   }
-  const hasActiveCommitted = committedStudentIds.some((id) => activeStudentIds.has(id));
+  const hasActiveCommitted = committedEntityIds.some((id) => activeEntityIds.has(id));
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
@@ -165,7 +234,8 @@ export default async function ReviewImportPage({
         </Link>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">Review this import</h1>
         <p className="mt-1 text-sm text-muted">
-          {batch.source_system} · <span className="font-mono">{allRows.length}</span> rows total.
+          {batch.source_system} · {isGuardianBatch ? "Guardians" : "Students"} ·{" "}
+          <span className="font-mono">{allRows.length}</span> rows total.
         </p>
       </div>
 
@@ -231,7 +301,17 @@ export default async function ReviewImportPage({
         <section className="flex flex-col gap-4">
           <h2 className="text-sm font-medium text-foreground">Needs a look ({quarantined.length})</h2>
           {quarantined.map(({ row, flags, cleaned }) => (
-            <RowCard key={row.id} batchId={batchId} row={row} flags={flags} cleaned={cleaned} canWrite={canWrite} />
+            <RowCard
+              key={row.id}
+              batchId={batchId}
+              row={row}
+              flags={flags}
+              cleaned={cleaned}
+              canWrite={canWrite}
+              isGuardianBatch={isGuardianBatch}
+              targetFields={targetFields}
+              fieldLabels={fieldLabels}
+            />
           ))}
         </section>
       )}
@@ -240,7 +320,17 @@ export default async function ReviewImportPage({
         <section className="flex flex-col gap-4">
           <h2 className="text-sm font-medium text-foreground">Clean — ready to commit ({clean.length})</h2>
           {clean.map(({ row, flags, cleaned }) => (
-            <RowCard key={row.id} batchId={batchId} row={row} flags={flags} cleaned={cleaned} canWrite={canWrite} />
+            <RowCard
+              key={row.id}
+              batchId={batchId}
+              row={row}
+              flags={flags}
+              cleaned={cleaned}
+              canWrite={canWrite}
+              isGuardianBatch={isGuardianBatch}
+              targetFields={targetFields}
+              fieldLabels={fieldLabels}
+            />
           ))}
         </section>
       )}
@@ -250,7 +340,7 @@ export default async function ReviewImportPage({
           <h2 className="text-sm font-medium text-foreground">Committed ({committed.length})</h2>
           <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-surface">
             {committed.map(({ row }) => {
-              const isActive = row.committed_entity_id ? activeStudentIds.has(row.committed_entity_id) : false;
+              const isActive = row.committed_entity_id ? activeEntityIds.has(row.committed_entity_id) : false;
               return (
                 <li key={row.id} className="flex items-center justify-between px-4 py-2 text-sm">
                   <span className="text-foreground">
@@ -275,12 +365,18 @@ function RowCard({
   flags,
   cleaned,
   canWrite,
+  isGuardianBatch,
+  targetFields,
+  fieldLabels,
 }: {
   batchId: string;
   row: ImportRowFull;
-  flags: ConfidenceFlag[];
-  cleaned: MappedStudentRow;
+  flags: (ConfidenceFlag | GuardianConfidenceFlag)[];
+  cleaned: Record<string, string>;
   canWrite: boolean;
+  isGuardianBatch: boolean;
+  targetFields: readonly string[];
+  fieldLabels: Record<string, string>;
 }) {
   const displayName = `${cleaned.first_name ?? ""} ${cleaned.last_name ?? ""}`.trim() || "(no name)";
 
@@ -314,10 +410,10 @@ function RowCard({
           <input type="hidden" name="batch_id" value={batchId} />
           <input type="hidden" name="row_id" value={row.id} />
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-            {STUDENT_TARGET_FIELDS.map((field) => (
+            {targetFields.map((field) => (
               <label key={field} className="flex flex-col gap-1 text-xs text-muted">
-                {FIELD_LABELS[field]}
-                <FieldInput field={field} value={cleaned[field] ?? ""} />
+                {fieldLabels[field]}
+                <FieldInput field={field} value={cleaned[field] ?? ""} isGuardianBatch={isGuardianBatch} />
               </label>
             ))}
           </div>

@@ -16,15 +16,21 @@
 // which tier (or, later, which implementation) produced a proposal — see
 // `map/actions.ts`'s `submitMapping`, which never calls this file at all;
 // it trusts only the human-submitted target field per column.
-import { guessTargetField, normalizeHeader } from "./mapping";
-import { aliasMatch, FIELD_ALIASES } from "./aliases";
+import { guessTargetFieldGeneric, normalizeHeader } from "./mapping";
+import { aliasMatchGeneric, FIELD_ALIASES, GUARDIAN_FIELD_ALIASES } from "./aliases";
 import { fuzzyMatch } from "./string-distance";
 import type { StudentTargetField } from "./confidence";
+import type { GuardianTargetField } from "./guardian-fields";
 
 export type MappingTier = "exact" | "alias" | "fuzzy" | "value-signal";
 
-export interface MappingProposal {
-  targetField: StudentTargetField;
+// Generic over WHICH entity's target-field type this proposal names —
+// defaults to StudentTargetField so every existing import of
+// `MappingProposal` (bare, no type argument) keeps compiling and behaving
+// identically. The guardian slice binds this to GuardianTargetField instead
+// of introducing a parallel type.
+export interface MappingProposal<TField extends string = StudentTargetField> {
+  targetField: TField;
   /** 0..1, HEADER-level confidence — a new concept this slice introduces.
    * Not to be confused with `confidence.ts`'s `checkRow` confidence, which
    * is a per-ROW data-quality score computed later, on already-mapped
@@ -36,7 +42,7 @@ export interface MappingProposal {
   tier: MappingTier;
 }
 
-export interface MappingProposer {
+export interface MappingProposer<TField extends string = StudentTargetField> {
   /**
    * Ranked by trust-tier then confidence (see `compareProposals`) — the
    * FIRST element is always the best proposal, never merely the one with
@@ -51,8 +57,8 @@ export interface MappingProposer {
   proposeMapping(
     header: string,
     sampleValues: string[],
-    candidateFields: readonly StudentTargetField[],
-  ): Promise<MappingProposal[]>;
+    candidateFields: readonly TField[],
+  ): Promise<MappingProposal<TField>[]>;
 }
 
 const TIER_RANK: Record<MappingTier, number> = { exact: 0, alias: 1, fuzzy: 2, "value-signal": 3 };
@@ -69,7 +75,10 @@ const TIER_RANK: Record<MappingTier, number> = { exact: 0, alias: 1, fuzzy: 2, "
  * needs no re-tuning if either band's numbers ever change, and extends
  * cleanly to Tier 4 without revisiting this comparator.
  */
-export function compareProposals(a: MappingProposal, b: MappingProposal): number {
+export function compareProposals<TField extends string>(
+  a: MappingProposal<TField>,
+  b: MappingProposal<TField>,
+): number {
   const tierDiff = TIER_RANK[a.tier] - TIER_RANK[b.tier];
   if (tierDiff !== 0) return tierDiff;
   return b.confidence - a.confidence;
@@ -78,30 +87,34 @@ export function compareProposals(a: MappingProposal, b: MappingProposal): number
 const EXACT_CONFIDENCE = 1.0;
 const ALIAS_CONFIDENCE = 0.9;
 
-export function createRuleBasedMappingProposer(): MappingProposer {
+/**
+ * The tiered (exact/alias/fuzzy) rule-based proposer body, generalized over
+ * any entity's target-field type + alias table. `createRuleBasedMappingProposer`
+ * (students) and `createGuardianMappingProposer` (guardians) are both thin
+ * bindings of this one implementation — added for the guardian slice so the
+ * actual tier logic is written once, not copy-pasted per entity.
+ */
+function createGenericRuleBasedMappingProposer<TField extends string>(
+  aliasTable: Record<TField, readonly string[]>,
+): MappingProposer<TField> {
   return {
     // async to match the seam (see interface doc above) — the rule-based
     // body itself is synchronous today; a future LLM-backed implementation
     // needs no signature change here.
     async proposeMapping(header, _sampleValues, candidateFields) {
       const normalized = normalizeHeader(header);
-      const proposals: MappingProposal[] = [];
+      const proposals: MappingProposal<TField>[] = [];
 
-      // Tier 1 — exact match. Reuses guessTargetField itself (not a
-      // reimplementation of its normalize-and-find logic) so this stays the
-      // single source of truth for "what counts as exact." guessTargetField
-      // always checks against the full STUDENT_TARGET_FIELDS, though, so
-      // its result is re-checked against the caller's own `candidateFields`
-      // — required for correctness if a future non-student mapper (e.g.
-      // guardians) ever reuses this proposer with a narrower field list.
-      const exactGuess = guessTargetField(header);
-      const exact = exactGuess && candidateFields.includes(exactGuess) ? exactGuess : undefined;
+      // Tier 1 — exact match, restricted to candidateFields directly (so
+      // this is correct by construction for any entity's narrower field
+      // list, not just students' full set).
+      const exact = guessTargetFieldGeneric(header, candidateFields);
       if (exact) {
         proposals.push({ targetField: exact, confidence: EXACT_CONFIDENCE, rationale: "exact match", tier: "exact" });
       }
 
       // Tier 2 — alias/synonym dictionary.
-      const alias = aliasMatch(normalized, candidateFields);
+      const alias = aliasMatchGeneric(normalized, candidateFields, aliasTable);
       if (alias) {
         proposals.push({
           targetField: alias,
@@ -115,10 +128,10 @@ export function createRuleBasedMappingProposer(): MappingProposer {
       // restricted to candidateFields. Each fuzzy candidate string is
       // resolved back to its owning target field so the proposal always
       // names a field, not a raw string.
-      const fuzzyCandidates: { token: string; field: StudentTargetField }[] = [];
+      const fuzzyCandidates: { token: string; field: TField }[] = [];
       for (const field of candidateFields) {
         fuzzyCandidates.push({ token: field, field });
-        for (const token of FIELD_ALIASES[field]) {
+        for (const token of aliasTable[field]) {
           fuzzyCandidates.push({ token, field });
         }
       }
@@ -141,7 +154,7 @@ export function createRuleBasedMappingProposer(): MappingProposer {
       // De-dupe by targetField, keeping only each field's best (highest-tier,
       // then highest-confidence) proposal — e.g. a header that both alias-
       // and fuzzy-matches the SAME field should appear once, as the alias.
-      const bestByField = new Map<StudentTargetField, MappingProposal>();
+      const bestByField = new Map<TField, MappingProposal<TField>>();
       for (const p of proposals) {
         const existing = bestByField.get(p.targetField);
         if (!existing || compareProposals(p, existing) < 0) {
@@ -152,4 +165,16 @@ export function createRuleBasedMappingProposer(): MappingProposer {
       return [...bestByField.values()].sort(compareProposals);
     },
   };
+}
+
+export function createRuleBasedMappingProposer(): MappingProposer<StudentTargetField> {
+  return createGenericRuleBasedMappingProposer<StudentTargetField>(FIELD_ALIASES);
+}
+
+/** Guardian counterpart of `createRuleBasedMappingProposer` — same tiers,
+ * same trust ranking, over `GUARDIAN_TARGET_FIELDS` + `GUARDIAN_FIELD_ALIASES`
+ * instead of the student field list. See map/page.tsx for where the entity
+ * type picks which of the two gets constructed. */
+export function createGuardianMappingProposer(): MappingProposer<GuardianTargetField> {
+  return createGenericRuleBasedMappingProposer<GuardianTargetField>(GUARDIAN_FIELD_ALIASES);
 }

@@ -5,16 +5,22 @@ import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC } from "@/lib/styles";
 import { REQUIRED_TARGET_FIELDS, STUDENT_TARGET_FIELDS } from "@/lib/import/confidence";
-import { FIELD_LABELS } from "@/lib/import/field-labels";
-import { createRuleBasedMappingProposer, type MappingProposal } from "@/lib/import/mapping-proposer";
+import { GUARDIAN_REQUIRED_FIELDS, GUARDIAN_TARGET_FIELDS } from "@/lib/import/guardian-fields";
+import { FIELD_LABELS, GUARDIAN_FIELD_LABELS } from "@/lib/import/field-labels";
+import {
+  createGuardianMappingProposer,
+  createRuleBasedMappingProposer,
+  type MappingProposal,
+} from "@/lib/import/mapping-proposer";
 import { submitMapping } from "./actions";
 
-// The rule-based proposer is today's only MappingProposer implementation —
-// zero AI spend, all three tiers (exact/alias/fuzzy) rule-based. A future
+// The rule-based proposers are today's only MappingProposer implementations
+// — zero AI spend, all three tiers (exact/alias/fuzzy) rule-based. A future
 // LLM-assisted proposer (not built yet, see mapping-proposer.ts's header
 // comment) would be constructed and injected here instead; nothing else on
 // this page would need to change.
-const proposer = createRuleBasedMappingProposer();
+const studentProposer = createRuleBasedMappingProposer();
+const guardianProposer = createGuardianMappingProposer();
 
 // Only a proposal at least this confident pre-selects the dropdown — exact
 // and alias matches always clear it (1.0 / 0.9); a fuzzy match only does
@@ -27,6 +33,7 @@ interface BatchRow {
   id: string;
   source_system: string;
   row_count: number | null;
+  entity_type: "students" | "guardians";
 }
 
 interface ImportRowSample {
@@ -49,7 +56,7 @@ export default async function MapImportPage({
 
   const { data: batch } = await supabase
     .from("import_batches")
-    .select("id, source_system, row_count")
+    .select("id, source_system, row_count, entity_type")
     .eq("id", batchId)
     .maybeSingle<BatchRow>();
 
@@ -88,15 +95,26 @@ export default async function MapImportPage({
 
   const headers = sample ? Object.keys(sample.raw) : [];
 
+  const isGuardianBatch = batch.entity_type === "guardians";
+  const targetFields: readonly string[] = isGuardianBatch ? GUARDIAN_TARGET_FIELDS : STUDENT_TARGET_FIELDS;
+  const requiredFields: readonly string[] = isGuardianBatch ? GUARDIAN_REQUIRED_FIELDS : REQUIRED_TARGET_FIELDS;
+  const fieldLabels: Record<string, string> = isGuardianBatch ? GUARDIAN_FIELD_LABELS : FIELD_LABELS;
+
   // Resolved once, up front — the page is already an async Server
   // Component, so this is a plain await, not a new async boundary.
   // sampleValues is always [] today (Tier 4/value-signal isn't built yet;
   // see mapping-proposer.ts) but the call site already matches the shape a
   // future proposer (rule-based or LLM) needs, so wiring that in later
   // touches no call site, only which proposer is constructed above.
-  const proposalsByHeader: MappingProposal[][] = await Promise.all(
-    headers.map((header) => proposer.proposeMapping(header, [], STUDENT_TARGET_FIELDS)),
-  );
+  //
+  // Branches on entity type (rather than calling through the shared
+  // `proposer` variable above) because MappingProposer<TField>'s
+  // `proposeMapping` needs its OWN entity's target-field array, not the
+  // widened `readonly string[]` — TypeScript can't narrow which concrete
+  // proposer/field-list pair goes together from a runtime boolean alone.
+  const proposalsByHeader: MappingProposal<string>[][] = isGuardianBatch
+    ? await Promise.all(headers.map((header) => guardianProposer.proposeMapping(header, [], GUARDIAN_TARGET_FIELDS)))
+    : await Promise.all(headers.map((header) => studentProposer.proposeMapping(header, [], STUDENT_TARGET_FIELDS)));
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
@@ -124,13 +142,14 @@ export default async function MapImportPage({
           <input type="hidden" name="batch_id" value={batch.id} />
 
           <p className="text-xs text-subtle">
-            Required: {REQUIRED_TARGET_FIELDS.map((f) => FIELD_LABELS[f]).join(", ")} — a student record can&apos;t
-            be saved without these.
+            Required: {requiredFields.map((f) => fieldLabels[f]).join(", ")} — a{" "}
+            {isGuardianBatch ? "guardian" : "student"} record can&apos;t be saved without these.
+            {isGuardianBatch && " (Student ID names which already-imported student this guardian links to.)"}
           </p>
 
           <div className="flex flex-col divide-y divide-border">
             {headers.map((header, index) => {
-              const top = proposalsByHeader[index][0] as MappingProposal | undefined;
+              const top = proposalsByHeader[index][0] as MappingProposal<string> | undefined;
               const guess = top && top.confidence >= AUTO_SELECT_THRESHOLD ? top.targetField : "";
               return (
                 <div key={header} className="flex flex-col gap-1 py-3">
@@ -143,16 +162,16 @@ export default async function MapImportPage({
                       className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
                     >
                       <option value="">Don&apos;t import this column</option>
-                      {STUDENT_TARGET_FIELDS.map((f) => (
+                      {targetFields.map((f) => (
                         <option key={f} value={f}>
-                          {FIELD_LABELS[f]}
+                          {fieldLabels[f]}
                         </option>
                       ))}
                     </select>
                   </div>
                   {top && (
                     <p className="text-right text-xs text-subtle">
-                      Guessed {FIELD_LABELS[top.targetField]} — {top.rationale}
+                      Guessed {fieldLabels[top.targetField]} — {top.rationale}
                     </p>
                   )}
                 </div>

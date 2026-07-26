@@ -23,19 +23,33 @@ function redirectWithError(message: string): never {
   redirect(`/import?error=${encodeURIComponent(message)}`);
 }
 
+function isEntityType(value: string): value is "students" | "guardians" {
+  return value === "students" || value === "guardians";
+}
+
 // Step 1 of the import flow. INSERT into `import_batches` + `import_rows`
 // (RLS policies "import_batches: staff insert" / "import_rows: staff
 // insert" — both is_school_staff on the row's own school_id, exactly like
-// every other write in this app). This action does NOT touch `students` at
-// all — nothing here is trusted enough to write to the record yet; that
-// only happens after a human maps and reviews (see map/ and review/).
+// every other write in this app). This action does NOT touch `students` or
+// `guardians` at all — nothing here is trusted enough to write to the
+// record yet; that only happens after a human maps and reviews (see map/
+// and review/).
+//
+// `entity_type` (chosen once, here, at upload time — see import_batches'
+// migration comment) decides what the WHOLE batch is for. Every row gets
+// `target_table` set to the same value immediately, before mapping even
+// starts: unlike the student-only pipeline this slice extends, the guardian
+// map screen needs to know its candidate field list (GUARDIAN_TARGET_FIELDS,
+// not STUDENT_TARGET_FIELDS) before a human has mapped a single column.
 export async function createImportBatch(formData: FormData): Promise<void> {
   const membership = await getCurrentMembership();
   if (!isStaffRole(membership.role)) {
-    throw new Error("Only staff can import students.");
+    throw new Error("Only staff can import records.");
   }
 
   const sourceSystem = String(formData.get("source_system") ?? "").trim();
+  const entityTypeRaw = String(formData.get("entity_type") ?? "students");
+  const entityType = isEntityType(entityTypeRaw) ? entityTypeRaw : "students";
   const file = formData.get("file");
 
   if (!sourceSystem) {
@@ -71,6 +85,7 @@ export async function createImportBatch(formData: FormData): Promise<void> {
     .insert({
       school_id: membership.schoolId,
       source_system: sourceSystem,
+      entity_type: entityType,
       status: "processing",
       row_count: objects.length,
       created_by: membership.userId,
@@ -87,6 +102,7 @@ export async function createImportBatch(formData: FormData): Promise<void> {
     batch_id: batch.id,
     source_row_number: index + 1,
     raw,
+    target_table: entityType,
     status: "pending" as const,
   }));
 
