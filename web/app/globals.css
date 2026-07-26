@@ -61,6 +61,26 @@
   --shadow-sm:      0 1px 2px 0 rgba(17, 24, 39, 0.05);
   --shadow-overlay: 0 10px 30px -10px rgba(17, 24, 39, 0.25);
   --overlay:        rgba(17, 24, 39, 0.45);
+
+  /* Auth / first-run visual tier (design/DESIGN-SYSTEM.md §2.5) — a deliberately
+     bolder register, scoped ONLY to the auth screens and the onboarding wizard.
+     The interior's austerity rule (§5.1, "boring is a feature") is untouched by
+     this: these are the two surfaces a person sees before they're "working." */
+  --auth-navy:      var(--chrome);   /* same value as --chrome — named for its own surface */
+  --auth-navy-deep: #081327;
+  --auth-radial: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent-fill) 16%, transparent),
+    transparent 70%
+  );
+
+  /* Propose-and-confirm suggestion tiers (design/DESIGN-SYSTEM.md §2.6) — the
+     confidence CATEGORY a mapping/match proposal falls into (exact/alias/fuzzy/
+     value-signal), mapped onto existing status colours. No new hues. */
+  --tier-exact:  var(--success);
+  --tier-alias:  var(--primary);
+  --tier-fuzzy:  var(--warning);
+  --tier-signal: var(--border-strong);
 }
 
 @theme inline {
@@ -83,6 +103,12 @@
   --color-danger:             var(--danger);
   --color-warning:            var(--warning);
   --color-chrome:             var(--chrome);
+  --color-auth-navy:          var(--auth-navy);
+  --color-auth-navy-deep:     var(--auth-navy-deep);
+  --color-tier-exact:         var(--tier-exact);
+  --color-tier-alias:         var(--tier-alias);
+  --color-tier-fuzzy:         var(--tier-fuzzy);
+  --color-tier-signal:        var(--tier-signal);
   --shadow-sm:                var(--shadow-sm);
   --shadow-overlay:           var(--shadow-overlay);
   --font-sans:                var(--font-geist-sans);

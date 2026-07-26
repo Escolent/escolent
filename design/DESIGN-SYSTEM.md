@@ -183,11 +183,17 @@ stated explicitly here so it reads as a judgment call, not an inconsistency.
 `landing/public/Escolent_Logo.svg` is brand blue (`#1D4ED8`). Computed against `#0C1B3B`,
 it lands at **~2.53:1** — the same number as the ring above, for the same reason (it's the
 same blue). WCAG exempts logotypes from contrast minimums, so this isn't a compliance
-failure, but at that ratio a blue mark on navy reads muddy, not crisp. **Recommendation:
+failure, but at that ratio a blue mark on navy reads muddy, not crisp. ~~**Recommendation:
 keep the sidebar's existing plain-text "Escolent" wordmark (white, bold), do not swap in
-the blue SVG mark for this surface.** Reserve the actual logo file for light backgrounds
-where its blue reads correctly (login page, marketing, favicons). This is a judgment call,
-not a rule — if a monochrome/white variant of the mark exists or gets made, revisit.
+the blue SVG mark for this surface.**~~ — **RESOLVED, v1.2: a mono-white variant now
+exists** (`<Logo tone="mono">`, `web/components/ui/logo.tsx` — the same mark path,
+rendered `fill="currentColor"` and coloured via Tailwind `text-white`, not a second SVG
+file). White mark on `#0C1B3B` computes to the same ~12.8:1 as the active nav label
+(§2.2.1) — crisp, not muddy. The mark now appears alongside the wordmark on the sidebar
+rail and drawer, and alone (with its own `sr-only` label) on the mobile top bar. Reserve
+`tone="blue"` for light surfaces only (auth screens, and anywhere on `--bg`/`--surface`) —
+never render the blue mark on `--chrome`. Kept here, struck through, as the record of when
+this moved from "flagged" to resolved — the same discipline §12 uses for the mobile shell.
 
 ### 2.3 Provenance-accent mapping (AI content state machine)
 
@@ -219,6 +225,58 @@ card would read as "delight," which principle 3 rejects.
 `--shadow-sm`/`--shadow-overlay` are registered as `@theme` tokens (used as `shadow-sm` /
 `shadow-overlay`, never `shadow-[...]` arbitrary values). `--overlay` isn't a shadow — it's
 consumed via the arbitrary-value class, same convention as the `--chrome-*` family.
+
+### 2.5 Auth / first-run visual tier — Status: BUILT → `web/app/(auth)/layout.tsx`
+
+**New in v1.2, and a deliberate, Architect-approved exception to §1's "the product is a
+desk tool, motion means something changed" framing** — not a contradiction of it. §1
+already draws one line between landing (a hero glanced at once) and the product (worked in
+for hours); this adds a second, narrower line *inside* the product: the auth screens
+(login, signup) and the onboarding wizard's first-run surface get more visual personality
+than the interior (register, gradebook, report page) — because they are the one place in
+the product nobody is "working" yet. **Bold at the door, calm in the house.** The interior's
+austerity rule is untouched by this — it still applies to every screen inside the app
+shell.
+
+**Direction: "Deep Field."** A symmetric 50/50 split screen (corrected from an initial
+42/58 proposal after visual comparison in Claude Design). Left panel: full-bleed navy
+(`--auth-navy`, i.e. `--chrome` reused, not a new colour) carrying `<Logo variant="full"
+tone="mono">`, a one-line tagline, and a POPIA/GDPR trust line at white/65% (the same
+AAA-clearing value as §2.2.1's inactive nav label — reused, not recomputed). A **static**
+radial glow (`--auth-radial`, `color-mix` over `--accent-fill` at 16%, painted once via
+`background-image`) — never the ambient, looping kind §5.1 bans. Right panel: plain
+`--surface` white, the actual form (`Field`/`SubmitButton`/`Alert`, unchanged). The navy
+panel is frame, never a field background — typing legibility is never traded for brand.
+Below `md`, the split collapses to a navy top band + the form stacked below.
+
+**Why this is allowed to exist:** it turns a fixed constraint (the navy chrome, the blue
+logo, Geist) into the brand signature at the exact moment nobody has muscle memory yet,
+and it threads visually into the sidebar the user lands on one click later — "the frame
+followed you in," not a jolt. It does not open the door to more personality anywhere else;
+the interior stays exactly as austere as §1/§5.1 already specify.
+
+**Tokens** (`web/app/globals.css`): `--auth-navy` (alias for `--chrome`), `--auth-navy-deep
+#081327` (gradient floor), `--auth-radial` (static, arbitrary-value only — same convention
+as `--overlay`, not a `@theme` colour token).
+
+### 2.6 Propose-and-confirm suggestion tiers — tokens only (component: §6.6, pending)
+
+**New in v1.2.** The confidence *category* a mapping/match proposal falls into — not the
+numeric score, which stays plain Geist Mono — gets its own colour-and-label pairing,
+mapped onto existing status colours so no new hue enters the palette:
+
+| Tier | Token | Value | Meaning |
+|---|---|---|---|
+| `EXACT` | `--tier-exact` | `var(--success)` | header/value matched a known field exactly |
+| `ALIAS` | `--tier-alias` | `var(--primary)` | matched a known alternate name |
+| `FUZZY` | `--tier-fuzzy` | `var(--warning)` | matched by similarity — look before confirming |
+| `SIGNAL` | `--tier-signal` | `var(--border-strong)` | matched by inferred value pattern, lowest trust |
+
+Registered as `@theme` colours (`--color-tier-*`) so `bg-tier-exact/10 text-tier-exact`
+etc. work like any other status colour. **Tokens only, landed ahead of the component that
+consumes them** — the full Suggestion component (tier badge, confidence, rationale,
+advisory-vs-blocking split, auto-fix diff) is a separate, larger build; see the changelog
+for when it ships.
 
 ---
 

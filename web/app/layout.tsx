@@ -18,6 +18,12 @@ export const metadata: Metadata = {
     template: "%s | Escolent",
   },
   description: "Escolent — the School OS.",
+  // The product had zero brand assets of its own until now (design/DESIGN-SYSTEM.md
+  // §2.5) — mirrors landing/app/layout.tsx's own icons shape exactly.
+  icons: [
+    { rel: "icon", url: "/favicon.svg", type: "image/svg+xml" },
+    { rel: "apple-touch-icon", url: "/favicon.svg" },
+  ],
 };
 
 export const viewport: Viewport = {
