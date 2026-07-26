@@ -150,7 +150,7 @@ function DashboardMockup() {
         </div>
 
         {/* Two-pane body */}
-        <div className="flex" style={{ height: 420 }}>
+        <div className="flex h-auto sm:h-[420px]">
           {/* Sidebar — narrows on small screens */}
           <div
             className="flex w-24 shrink-0 flex-col gap-0.5 px-1.5 py-4 sm:w-36 sm:px-2 lg:w-40 lg:px-2.5"
@@ -800,14 +800,18 @@ function SiteFooter() {
         <p className="text-subtle text-xs">
           © 2026 Escolent. All rights reserved. · POPIA &amp; GDPR compliant.
         </p>
-        <div className="text-subtle mt-1 flex flex-wrap items-center justify-center gap-4 text-xs">
+        <div className="text-subtle -my-1.5 mt-1 flex flex-wrap items-center justify-center gap-4 text-xs">
           {FOOTER_LINKS.map((l) => (
-            <a key={l.href} href={l.href} className="link-slide hover:text-foreground transition-colors">
+            <a
+              key={l.href}
+              href={l.href}
+              className="link-slide hover:text-foreground py-1.5 transition-colors"
+            >
               {l.label}
             </a>
           ))}
           <span aria-hidden>·</span>
-          <a href="mailto:support@escolent.com" className="hover:text-foreground transition-colors">
+          <a href="mailto:support@escolent.com" className="hover:text-foreground py-1.5 transition-colors">
             support@escolent.com
           </a>
         </div>

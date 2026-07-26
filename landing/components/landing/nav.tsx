@@ -82,7 +82,7 @@ export function LandingNav() {
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-nav"
-          className="border-border text-foreground hover:bg-surface-raised inline-flex size-9 items-center justify-center rounded-md border transition-colors md:hidden"
+          className="border-border text-foreground hover:bg-surface-raised inline-flex size-11 items-center justify-center rounded-md border transition-colors md:hidden"
         >
           <HamburgerIcon open={open} />
         </button>
