@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Field } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { BUTTON_PRIMARY } from "@/lib/styles";
 import { login } from "./actions";
 
 export default async function LoginPage({
@@ -15,44 +19,15 @@ export default async function LoginPage({
         <p className="mt-1 text-sm text-muted">The School OS.</p>
       </div>
 
-      {notice && (
-        <p className="rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-muted">
-          {notice}
-        </p>
-      )}
-      {error && (
-        <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {notice && <Alert variant="notice">{notice}</Alert>}
+      {error && <Alert variant="error">{error}</Alert>}
 
       <form action={login} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm text-foreground">
-          Email
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            className="rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-foreground">
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-          />
-        </label>
-        <button
-          type="submit"
-          className="mt-2 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary-hover"
-        >
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <SubmitButton className={`${BUTTON_PRIMARY} mt-2`} pendingLabel="Signing in…">
           Sign in
-        </button>
+        </SubmitButton>
       </form>
 
       <p className="text-sm text-muted">

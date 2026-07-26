@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC } from "@/lib/styles";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC, SELECT_BASE } from "@/lib/styles";
+import { Alert } from "@/components/ui/alert";
 import { REQUIRED_TARGET_FIELDS, STUDENT_TARGET_FIELDS } from "@/lib/import/confidence";
 import { GUARDIAN_REQUIRED_FIELDS, GUARDIAN_TARGET_FIELDS } from "@/lib/import/guardian-fields";
 import { FIELD_LABELS, GUARDIAN_FIELD_LABELS } from "@/lib/import/field-labels";
@@ -129,9 +130,7 @@ export default async function MapImportPage({
         </p>
       </div>
 
-      {error && (
-        <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {!canWrite ? (
         <p className="text-sm text-muted">Only staff can map an import.</p>
@@ -153,14 +152,14 @@ export default async function MapImportPage({
               const guess = top && top.confidence >= AUTO_SELECT_THRESHOLD ? top.targetField : "";
               return (
                 <div key={header} className="flex flex-col gap-1 py-3">
-                  <div className="flex items-center justify-between gap-4">
+                  {/* Stacks below sm — a long CSV header name beside a
+                      select was the one outright horizontal-scroll trigger
+                      the design audit found (design/DESIGN-SYSTEM.md v1.1
+                      §3.3): this row never wrapped at all before. */}
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <input type="hidden" name={`header_${index}`} value={header} />
-                    <span className="font-mono text-sm text-foreground">{header}</span>
-                    <select
-                      name={`target_${index}`}
-                      defaultValue={guess}
-                      className="rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                    >
+                    <span className="break-all font-mono text-sm text-foreground">{header}</span>
+                    <select name={`target_${index}`} defaultValue={guess} className={SELECT_BASE}>
                       <option value="">Don&apos;t import this column</option>
                       {targetFields.map((f) => (
                         <option key={f} value={f}>
@@ -170,7 +169,7 @@ export default async function MapImportPage({
                     </select>
                   </div>
                   {top && (
-                    <p className="text-right text-xs text-subtle">
+                    <p className="text-left text-xs text-subtle sm:text-right">
                       Guessed {fieldLabels[top.targetField]} — {top.rationale}
                     </p>
                   )}

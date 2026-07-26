@@ -2,7 +2,12 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { BUTTON_PRIMARY, CARD_STATIC } from "@/lib/styles";
+import { BUTTON_PRIMARY, FILE_INPUT_BASE } from "@/lib/styles";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
+import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createImportBatch } from "./actions";
 
 interface BatchRow {
@@ -54,68 +59,69 @@ export default async function ImportPage({
         </p>
       </div>
 
-      {error && (
-        <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       {canWrite ? (
-        <form action={createImportBatch} className={cn(CARD_STATIC, "flex flex-col gap-3")}>
-          <fieldset className="flex flex-col gap-1 text-sm text-foreground">
-            <legend className="mb-1">What are you importing?</legend>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm text-foreground">
-                <input type="radio" name="entity_type" value="students" defaultChecked />
-                Students
-              </label>
-              <label className="flex items-center gap-2 text-sm text-foreground">
-                <input type="radio" name="entity_type" value="guardians" />
-                Guardians
-              </label>
-            </div>
-            <span className="text-xs text-subtle">
-              Import students first — a guardian row can only link to a student that&apos;s
-              already been imported.
-            </span>
-          </fieldset>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            Where is this file from?
-            <input
+        <Card className="flex flex-col gap-3">
+          <form action={createImportBatch} className="flex flex-col gap-3">
+            <fieldset className="flex flex-col gap-1 text-sm text-foreground">
+              <legend className="mb-1">What are you importing?</legend>
+              <div className="flex gap-4">
+                {/* py-2 gives the whole label a ≥44px tap height on mobile
+                    (design/DESIGN-SYSTEM.md v1.1 §2.6) — the visible radio
+                    dot stays small, the label is the real hit area. */}
+                <label className="flex items-center gap-2 rounded-md py-2 text-sm text-foreground hover:bg-surface-raised">
+                  <input
+                    type="radio"
+                    name="entity_type"
+                    value="students"
+                    defaultChecked
+                    className="accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  />
+                  Students
+                </label>
+                <label className="flex items-center gap-2 rounded-md py-2 text-sm text-foreground hover:bg-surface-raised">
+                  <input
+                    type="radio"
+                    name="entity_type"
+                    value="guardians"
+                    className="accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  />
+                  Guardians
+                </label>
+              </div>
+              <span className="text-xs text-subtle">
+                Import students first — a guardian row can only link to a student that&apos;s
+                already been imported.
+              </span>
+            </fieldset>
+            <Field
+              label="Where is this file from?"
               name="source_system"
               required
               placeholder="e.g. legacy SIS export, PowerSchool 2024…"
-              className="rounded-md border border-border bg-surface px-3 py-2 outline-none focus:border-primary focus:ring-1 focus:ring-ring"
+              help="Used as the default source for any row the file itself doesn't name one for."
             />
-            <span className="text-xs text-subtle">
-              Used as the default source for any row the file itself doesn&apos;t name one for.
-            </span>
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            CSV file
-            <input
-              name="file"
-              type="file"
-              accept=".csv,text/csv"
-              required
-              className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none file:mr-3 file:rounded-md file:border-0 file:bg-surface-raised file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground"
-            />
-          </label>
-          <button type="submit" className={cn(BUTTON_PRIMARY, "self-start")}>
-            Upload &amp; continue
-          </button>
-        </form>
+            <label className="flex flex-col gap-1 text-sm text-foreground">
+              CSV file
+              <input name="file" type="file" accept=".csv,text/csv" required className={FILE_INPUT_BASE} />
+            </label>
+            <SubmitButton className={cn(BUTTON_PRIMARY, "self-start")} pendingLabel="Uploading…">
+              Upload &amp; continue
+            </SubmitButton>
+          </form>
+        </Card>
       ) : (
         <p className="text-sm text-muted">Only staff can import records.</p>
       )}
 
       <div className="flex flex-col gap-3">
         <h2 className="text-sm font-medium text-foreground">Past imports</h2>
-        <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-surface">
+        <List>
           {(batches ?? []).map((b) => {
             const nextHref = pendingByBatch.has(b.id) ? `/import/${b.id}/map` : `/import/${b.id}/review`;
             return (
-              <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <ListRow key={b.id}>
                 <div>
                   <p className="text-sm font-medium text-foreground">
                     {b.source_system}{" "}
@@ -130,13 +136,11 @@ export default async function ImportPage({
                 <Link href={nextHref} className="text-sm text-accent underline">
                   {pendingByBatch.has(b.id) ? "Finish mapping" : "Review"}
                 </Link>
-              </li>
+              </ListRow>
             );
           })}
-          {(batches ?? []).length === 0 && (
-            <li className="px-4 py-3 text-sm text-muted">No imports yet.</li>
-          )}
-        </ul>
+          {(batches ?? []).length === 0 && <ListRowEmpty>No imports yet.</ListRowEmpty>}
+        </List>
       </div>
     </div>
   );

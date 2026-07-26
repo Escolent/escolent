@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { BUTTON_PRIMARY } from "@/lib/styles";
 import { createClass } from "./actions";
 
 interface ClassRow {
@@ -30,48 +35,27 @@ export default async function ClassesPage() {
       </div>
 
       {isStaffRole(membership.role) && (
-        <form
-          action={createClass}
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-        >
-          <h2 className="text-sm font-medium text-foreground">Add a class</h2>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            Class name
-            <input
-              name="name"
-              required
-              placeholder="8A Mathematics"
-              className="rounded-md border border-border bg-surface px-3 py-2 outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            Subject
-            <input
-              name="subject"
-              placeholder="Mathematics"
-              className="rounded-md border border-border bg-surface px-3 py-2 outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <button
-            type="submit"
-            className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
-          >
-            Add class
-          </button>
-        </form>
+        <Card className="flex flex-col gap-3">
+          <form action={createClass} className="flex flex-col gap-3">
+            <h2 className="text-sm font-medium text-foreground">Add a class</h2>
+            <Field label="Class name" name="name" required placeholder="8A Mathematics" />
+            <Field label="Subject" name="subject" placeholder="Mathematics" />
+            <SubmitButton className={`${BUTTON_PRIMARY} self-start`} pendingLabel="Adding…">
+              Add class
+            </SubmitButton>
+          </form>
+        </Card>
       )}
 
-      <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+      <List>
         {(classes ?? []).map((c) => (
-          <li key={c.id} className="px-4 py-3 text-sm">
-            <span className="font-medium text-foreground">{c.name}</span>
-            {c.subject && <span className="ml-2 text-muted">{c.subject}</span>}
-          </li>
+          <ListRow key={c.id}>
+            <span className="text-sm font-medium text-foreground">{c.name}</span>
+            {c.subject && <span className="text-sm text-muted">{c.subject}</span>}
+          </ListRow>
         ))}
-        {(classes ?? []).length === 0 && (
-          <li className="px-4 py-3 text-sm text-muted">No classes yet.</li>
-        )}
-      </ul>
+        {(classes ?? []).length === 0 && <ListRowEmpty>No classes yet.</ListRowEmpty>}
+      </List>
     </div>
   );
 }

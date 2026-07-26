@@ -53,6 +53,14 @@
                                                           duplicates the adjacent label text */
   --chrome-danger:        #f87171;                    /*  6.15:1 on --chrome (AA) */
   --chrome-ring:          rgba(255, 255, 255, 0.9);    /* ~19:1 on --chrome */
+
+  /* Elevation & overlay (design/DESIGN-SYSTEM.md v1.1 §1.1) — used ONLY for
+     surfaces that float ABOVE the page: the mobile nav drawer, and any future
+     popover/dialog/toast. Resting cards stay border-only, no shadow — a drop
+     shadow on every card would read as "delight," which principle 3 rejects. */
+  --shadow-sm:      0 1px 2px 0 rgba(17, 24, 39, 0.05);
+  --shadow-overlay: 0 10px 30px -10px rgba(17, 24, 39, 0.25);
+  --overlay:        rgba(17, 24, 39, 0.45);
 }
 
 @theme inline {
@@ -75,6 +83,8 @@
   --color-danger:             var(--danger);
   --color-warning:            var(--warning);
   --color-chrome:             var(--chrome);
+  --shadow-sm:                var(--shadow-sm);
+  --shadow-overlay:           var(--shadow-overlay);
   --font-sans:                var(--font-geist-sans);
   --font-mono:                var(--font-geist-mono);
 
@@ -117,12 +127,12 @@
   100% { transform: translateX(100%) scaleX(0.4); }
 }
 
-/* State-machine provenance accent (design/DESIGN-SYSTEM.md §2.3/§6.4) — a left
-   edge strip on AI content cards, encoding state by colour AND pattern so it
-   reads without the text badge. Tailwind has no per-side border-style utility,
-   so this is a small absolutely-positioned strip, not a border-l-4. Not yet
-   used anywhere (the report page's state-machine visual language is a future
-   task) — added now so the tokens/classes exist for that task to reuse. */
+/* State-machine provenance accent (design/DESIGN-SYSTEM.md §2.3/§6.4/§7.2) — a
+   left edge strip on AI content cards, encoding state by colour AND pattern so
+   it reads without the text badge. Tailwind has no per-side border-style
+   utility, so this is a small absolutely-positioned strip, not a border-l-4.
+   BUILT and in use: web/app/(app)/students/[studentId]/report/page.tsx's
+   `stateAccentClass()`. */
 .state-accent-draft {
   background-image: repeating-linear-gradient(
     to bottom,

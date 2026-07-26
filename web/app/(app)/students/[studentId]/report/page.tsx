@@ -2,7 +2,19 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_SUCCESS, CARD_STATIC } from "@/lib/styles";
+import {
+  BUTTON_DESTRUCTIVE,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  BUTTON_SUCCESS,
+  CARD_STATIC,
+  TEXTAREA_BASE,
+} from "@/lib/styles";
+import { Alert } from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { FilterPill } from "@/components/ui/filter-pill";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { GenerationProgressBar } from "@/components/ui/generation-progress-bar";
 import { approveDraft, editDraftBody, generateReport, rejectDraft } from "./actions";
 
 interface StudentRow {
@@ -42,17 +54,20 @@ interface AiGenerationRow {
   latency_ms: number | null;
 }
 
-function statusBadgeClass(status: AiContentRow["status"]): string {
-  const base = "rounded-full px-3 py-1 text-xs font-medium capitalize";
+// design/DESIGN-SYSTEM.md v1.1 §2.8 — this used to be its own hand-rolled
+// `statusBadgeClass` string builder; now a plain mapping onto the shared
+// <Badge> component's variants, so the status pill styling stays in one
+// place instead of duplicated per screen.
+function statusBadgeVariant(status: AiContentRow["status"]): BadgeVariant {
   switch (status) {
     case "draft":
-      return `${base} bg-surface-raised text-muted`;
+      return "neutral";
     case "approved":
-      return `${base} bg-success/10 text-success`;
+      return "success";
     case "published":
-      return `${base} bg-primary/10 text-primary`;
+      return "primary";
     case "rejected":
-      return `${base} bg-danger/10 text-danger`;
+      return "danger";
   }
 }
 
@@ -128,14 +143,14 @@ export default async function ReportPage({
           &larr; Back to students
         </Link>
         <h1 className="mt-2 text-xl font-semibold tracking-tight text-foreground">{studentName}</h1>
-        <p className="mt-3 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">
+        <Alert variant="warning" className="mt-3">
           {studentName} isn&apos;t enrolled in a class yet — a report comment needs a real
           subject to be written against.{" "}
           <Link href="/students" className="underline">
             Enrol them in a class
           </Link>{" "}
           first.
-        </p>
+        </Alert>
       </div>
     );
   }
@@ -219,17 +234,9 @@ export default async function ReportPage({
           const label = e.classes?.subject || e.classes?.name || "Untitled class";
           const active = e.class_id === selectedClassId;
           return (
-            <Link
-              key={e.id}
-              href={`/students/${studentId}/report?classId=${e.class_id}`}
-              className={
-                active
-                  ? "rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                  : "rounded-full border border-border px-3 py-1 text-xs text-muted hover:bg-surface-raised"
-              }
-            >
+            <FilterPill key={e.id} href={`/students/${studentId}/report?classId=${e.class_id}`} active={active}>
               {label}
-            </Link>
+            </FilterPill>
           );
         })}
       </div>
@@ -245,16 +252,21 @@ export default async function ReportPage({
               rows={4}
               required
               placeholder="What actually happened this term — strengths, effort, one area to work on…"
-              className="rounded-md border border-border bg-surface px-3 py-2 outline-none focus:border-primary focus:ring-1 focus:ring-ring"
+              className={TEXTAREA_BASE}
             />
           </label>
           <p className="text-xs text-subtle">
             The AI writes only from these notes — it does not invent grades, incidents, or
             achievements. Nothing reaches a parent until a human approves the exact text below.
           </p>
-          <button type="submit" className={cn(BUTTON_PRIMARY, "self-start")}>
+          {/* AI-generation busy state (design/DESIGN-SYSTEM.md v1.1 §4.2) —
+              this used to give zero feedback for the several seconds
+              ai.run() takes; SubmitButton + the indeterminate bar are the
+              fix, reusable across every Server Action in the product. */}
+          <SubmitButton className={cn(BUTTON_PRIMARY, "self-start")} pendingLabel="Generating…">
             Generate comment
-          </button>
+          </SubmitButton>
+          <GenerationProgressBar />
         </form>
       ) : (
         <p className="text-sm text-muted">Only staff can generate report comments.</p>
@@ -272,10 +284,13 @@ export default async function ReportPage({
             aria-hidden="true"
           />
 
-          <div className="flex items-center justify-between gap-3">
-            <span className={statusBadgeClass(draft.status)}>{draft.status}</span>
+          {/* Stacks below sm — this mono meta line was a real overflow risk
+              next to the status badge on a 360px viewport (design/
+              DESIGN-SYSTEM.md v1.1 §3.3). */}
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <Badge variant={statusBadgeVariant(draft.status)}>{draft.status}</Badge>
             {generation && (
-              <span className="text-right font-mono text-xs text-subtle">
+              <span className="text-left font-mono text-xs text-subtle sm:text-right">
                 {generation.model} · {generation.input_tokens ?? 0}+{generation.output_tokens ?? 0}{" "}
                 tokens · {generation.latency_ms ?? 0}ms ·{" "}
                 <strong className="text-foreground">${(generation.cost_usd ?? 0).toFixed(6)}</strong>
@@ -312,15 +327,10 @@ export default async function ReportPage({
               <form action={editDraftBody} className="flex flex-col gap-2">
                 <input type="hidden" name="student_id" value={studentId} />
                 <input type="hidden" name="content_id" value={draft.id} />
-                <textarea
-                  name="edited_body"
-                  rows={4}
-                  defaultValue={displayBody}
-                  className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-                />
-                <button type="submit" className={cn(BUTTON_SECONDARY, "self-start")}>
+                <textarea name="edited_body" rows={4} defaultValue={displayBody} className={TEXTAREA_BASE} />
+                <SubmitButton className={cn(BUTTON_SECONDARY, "self-start")} pendingLabel="Saving…">
                   Save edit
-                </button>
+                </SubmitButton>
               </form>
 
               <div className="flex gap-2">
@@ -330,18 +340,18 @@ export default async function ReportPage({
                     <input type="hidden" name="class_id" value={selectedClassId} />
                     <input type="hidden" name="content_id" value={draft.id} />
                     <input type="hidden" name="expected_body" value={displayBody} />
-                    <button type="submit" className={BUTTON_SUCCESS}>
+                    <SubmitButton className={BUTTON_SUCCESS} pendingLabel="Approving…">
                       Approve
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
                 <form action={rejectDraft}>
                   <input type="hidden" name="student_id" value={studentId} />
                   <input type="hidden" name="class_id" value={selectedClassId} />
                   <input type="hidden" name="content_id" value={draft.id} />
-                  <button type="submit" className={BUTTON_DESTRUCTIVE}>
+                  <SubmitButton className={BUTTON_DESTRUCTIVE} pendingLabel="Rejecting…">
                     Reject
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </>

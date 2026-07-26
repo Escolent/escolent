@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { Field } from "@/components/ui/field";
+import { Alert } from "@/components/ui/alert";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { BUTTON_PRIMARY } from "@/lib/styles";
 import { signup } from "./actions";
 
 export default async function SignupPage({
@@ -22,55 +26,27 @@ export default async function SignupPage({
         </p>
       </div>
 
-      {error && (
-        <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
 
       <form action={signup} className="flex flex-col gap-4">
         {isInvited && <input type="hidden" name="invite_token" value={inviteToken} />}
 
         {!isInvited && (
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            School name
-            <input
-              name="school_name"
-              type="text"
-              placeholder="e.g. Riverside Prep"
-              required
-              className="rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-            />
-          </label>
+          <Field label="School name" name="school_name" placeholder="e.g. Riverside Prep" required />
         )}
 
-        <label className="flex flex-col gap-1 text-sm text-foreground">
-          Email
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            className="rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-foreground">
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={6}
-            required
-            className="rounded-md border border-border bg-surface px-3 py-2 text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-          />
-        </label>
-        <button
-          type="submit"
-          className="mt-2 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary-hover"
-        >
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          minLength={6}
+          required
+        />
+        <SubmitButton className={`${BUTTON_PRIMARY} mt-2`} pendingLabel={isInvited ? "Joining…" : "Creating…"}>
           {isInvited ? "Join school" : "Create school"}
-        </button>
+        </SubmitButton>
       </form>
 
       <p className="text-sm text-muted">

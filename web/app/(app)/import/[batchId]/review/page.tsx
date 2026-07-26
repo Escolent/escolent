@@ -3,7 +3,10 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC } from "@/lib/styles";
+import { BUTTON_DESTRUCTIVE, BUTTON_PRIMARY, BUTTON_SECONDARY, CARD_STATIC, INPUT_BASE, SELECT_BASE } from "@/lib/styles";
+import { Alert } from "@/components/ui/alert";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { List, ListRow } from "@/components/ui/list";
 import {
   checkRow,
   STUDENT_TARGET_FIELDS,
@@ -72,7 +75,7 @@ function FieldInput({
       <select
         name={field}
         defaultValue={ENROLLMENT_STATUS_OPTIONS.includes(value as (typeof ENROLLMENT_STATUS_OPTIONS)[number]) ? value : ""}
-        className="rounded-md border border-border bg-surface px-2 py-1 text-sm"
+        className={SELECT_BASE}
       >
         <option value="" disabled>
           Choose…
@@ -90,7 +93,7 @@ function FieldInput({
       <select
         name={field}
         defaultValue={value.trim().toLowerCase() === "true" ? "true" : "false"}
-        className="rounded-md border border-border bg-surface px-2 py-1 text-sm"
+        className={SELECT_BASE}
       >
         <option value="false">No</option>
         <option value="true">Yes</option>
@@ -102,7 +105,7 @@ function FieldInput({
       name={field}
       defaultValue={value}
       type={!isGuardianBatch && (field === "dob" || field === "admission_date") ? "date" : "text"}
-      className="rounded-md border border-border bg-surface px-2 py-1 text-sm"
+      className={INPUT_BASE}
     />
   );
 }
@@ -239,12 +242,8 @@ export default async function ReviewImportPage({
         </p>
       </div>
 
-      {error && (
-        <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>
-      )}
-      {notice && (
-        <p className="rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-muted">{notice}</p>
-      )}
+      {error && <Alert variant="error">{error}</Alert>}
+      {notice && <Alert variant="notice">{notice}</Alert>}
 
       {/* The data-problem report — a plain count of what's actually wrong
           with this file, by category, across every row regardless of
@@ -281,17 +280,17 @@ export default async function ReviewImportPage({
           {clean.length > 0 && (
             <form action={commitAllClean}>
               <input type="hidden" name="batch_id" value={batchId} />
-              <button type="submit" className={BUTTON_PRIMARY}>
+              <SubmitButton className={BUTTON_PRIMARY} pendingLabel="Committing…">
                 Commit all {clean.length} clean row{clean.length === 1 ? "" : "s"}
-              </button>
+              </SubmitButton>
             </form>
           )}
           {hasActiveCommitted && (
             <form action={undoImport}>
               <input type="hidden" name="batch_id" value={batchId} />
-              <button type="submit" className={BUTTON_DESTRUCTIVE}>
+              <SubmitButton className={BUTTON_DESTRUCTIVE} pendingLabel="Undoing…">
                 Undo this import
-              </button>
+              </SubmitButton>
             </form>
           )}
         </div>
@@ -338,21 +337,21 @@ export default async function ReviewImportPage({
       {committed.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-medium text-foreground">Committed ({committed.length})</h2>
-          <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-surface">
+          <List>
             {committed.map(({ row }) => {
               const isActive = row.committed_entity_id ? activeEntityIds.has(row.committed_entity_id) : false;
               return (
-                <li key={row.id} className="flex items-center justify-between px-4 py-2 text-sm">
+                <ListRow key={row.id} className="text-sm">
                   <span className="text-foreground">
                     {row.mapped?.first_name} {row.mapped?.last_name}
                   </span>
                   <span className={isActive ? "text-success" : "text-subtle"}>
                     {isActive ? "Committed" : "Undone"}
                   </span>
-                </li>
+                </ListRow>
               );
             })}
-          </ul>
+          </List>
         </section>
       )}
     </div>
@@ -409,7 +408,10 @@ function RowCard({
         <form action={approveRow} className="flex flex-col gap-3">
           <input type="hidden" name="batch_id" value={batchId} />
           <input type="hidden" name="row_id" value={row.id} />
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+          {/* Two columns were cramped even before the shell squeeze on a
+              360-390px viewport (design/DESIGN-SYSTEM.md v1.1 §3.3) — one
+              column below sm, two at sm, three at md+. */}
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 md:grid-cols-3">
             {targetFields.map((field) => (
               <label key={field} className="flex flex-col gap-1 text-xs text-muted">
                 {fieldLabels[field]}
@@ -417,9 +419,9 @@ function RowCard({
               </label>
             ))}
           </div>
-          <button type="submit" className={cn(BUTTON_SECONDARY, "self-start")}>
+          <SubmitButton className={cn(BUTTON_SECONDARY, "self-start")} pendingLabel="Committing…">
             Approve &amp; commit
-          </button>
+          </SubmitButton>
         </form>
       )}
 

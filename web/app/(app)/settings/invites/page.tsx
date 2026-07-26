@@ -1,6 +1,11 @@
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isAdminRole } from "@/lib/session";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { BUTTON_PRIMARY, SELECT_BASE } from "@/lib/styles";
 import { createInvite } from "./actions";
 
 interface InviteRow {
@@ -45,66 +50,50 @@ export default async function InvitesPage() {
         </p>
       </div>
 
-      <form
-        action={createInvite}
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1 text-sm text-foreground">
-            Email
-            <input
-              name="email"
-              type="email"
-              required
-              className="rounded-md border border-border bg-surface px-3 py-2 outline-none focus:border-primary focus:ring-1 focus:ring-ring"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-foreground">
-            Role
-            <select
-              name="role"
-              defaultValue="staff"
-              className="rounded-md border border-border bg-surface px-3 py-2"
-            >
-              <option value="staff">Staff</option>
-              <option value="admin">Admin</option>
-            </select>
-          </label>
-        </div>
-        <button
-          type="submit"
-          className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
-        >
-          Create invite link
-        </button>
-      </form>
+      <Card className="flex flex-col gap-3">
+        <form action={createInvite} className="flex flex-col gap-3">
+          {/* Stacks below sm — email + role side-by-side with no fallback
+              was a real mobile squeeze (design/DESIGN-SYSTEM.md v1.1 §3.3). */}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Field label="Email" name="email" type="email" required className="flex-1" />
+            <label className="flex flex-col gap-1 text-sm text-foreground">
+              Role
+              <select name="role" defaultValue="staff" className={SELECT_BASE}>
+                <option value="staff">Staff</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+          </div>
+          <SubmitButton className={`${BUTTON_PRIMARY} self-start`} pendingLabel="Creating…">
+            Create invite link
+          </SubmitButton>
+        </form>
+      </Card>
 
-      <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">
+      <List>
         {(invites ?? []).map((invite) => {
           const isExpired = new Date(invite.expires_at) < new Date();
           const status = invite.accepted_at ? "accepted" : isExpired ? "expired" : "pending";
           const link = `${origin}/signup?invite_token=${invite.token}`;
 
           return (
-            <li key={invite.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-foreground">{invite.email}</span>
+            <ListRow key={invite.id} className="sm:flex-col sm:items-start sm:gap-1">
+              <div className="flex w-full items-center justify-between">
+                <span className="text-sm font-medium text-foreground">{invite.email}</span>
                 <span className="text-xs uppercase tracking-wide text-subtle">
                   {invite.role} · {status}
                 </span>
               </div>
               {status === "pending" && (
-                <code className="truncate rounded bg-surface-raised px-2 py-1 text-xs text-muted">
+                <code className="w-full truncate rounded bg-surface-raised px-2 py-1 text-xs text-muted">
                   {link}
                 </code>
               )}
-            </li>
+            </ListRow>
           );
         })}
-        {(invites ?? []).length === 0 && (
-          <li className="px-4 py-3 text-sm text-muted">No invites sent yet.</li>
-        )}
-      </ul>
+        {(invites ?? []).length === 0 && <ListRowEmpty>No invites sent yet.</ListRowEmpty>}
+      </List>
     </div>
   );
 }

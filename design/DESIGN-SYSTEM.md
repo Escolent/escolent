@@ -7,12 +7,18 @@
 > language, not a copy of it. Where the two genuinely diverge, the divergence is explained,
 > never silent.
 
-**Status:** v1.0 — written 2026-07-21. First concrete build target: the shared app shell
-(`web/app/(app)/layout.tsx`) and the dashboard (`web/app/(app)/dashboard/page.tsx`). See
-[§8 The dashboard + shell redesign spec](#8-the-dashboard--shell-redesign-spec) for the
-buildable spec. Everything else in this document (the AI content state-machine language in
-§7, in particular) is the **canonical pattern for future work** — it is not built yet, and
-this document says so at every point it applies.
+**Status:** v1.1 — updated 2026-07-27 after a full mobile/AI-native/component-states audit
+found this document had drifted from shipped code within days of v1.0. Every pattern below
+now carries a one-word tag: **SPEC** (designed, not built) or **BUILT → `path`** (shipped —
+the code is the source of truth; this doc points to it rather than re-describing markup that
+will drift again). See [§13 Changelog](#13-changelog) for what changed in this revision.
+
+v1.0 (2026-07-21) covered: the shared app shell (`web/app/(app)/layout.tsx`) and the
+dashboard (`web/app/(app)/dashboard/page.tsx`) — see
+[§8 The dashboard + shell redesign spec](#8-the-dashboard--shell-redesign-spec). v1.1 adds:
+a mobile-first responsive shell (§3, §8.4), a real shared component library under
+`web/components/ui/` with full interactive states (§6), and corrects §7's AI-native section,
+which this revision found was **already built** and simply never marked as such.
 
 ## How this document is maintained
 
@@ -40,6 +46,7 @@ the ship, only to make sure the flag exists on the record. The Architect decides
 10. [Accessibility minimums](#10-accessibility-minimums)
 11. [Copy tone](#11-copy-tone)
 12. [Open questions flagged, not decided](#12-open-questions-flagged-not-decided)
+13. [Changelog](#13-changelog)
 
 ---
 
@@ -195,6 +202,23 @@ canonical mapping the moment it is:
 | `approved` | `--success` (`#166534`) | solid |
 | `published` | `--primary` (`#1d4ed8`) | solid |
 | `rejected` | `--danger` (`#b91c1c`) | solid |
+
+### 2.4 Elevation & overlay — Status: BUILT → `web/app/globals.css`
+
+New in v1.1, driven by one concrete need: the mobile drawer (§8.4), and any future
+popover/dialog/toast. **Deliberately minimal** — three values, used only for surfaces that
+float *above* the page. Resting cards stay border-only, no shadow; a drop shadow on every
+card would read as "delight," which principle 3 rejects.
+
+| Token | Value | Usage |
+|---|---|---|
+| `--shadow-sm` | `0 1px 2px 0 rgba(17,24,39,.05)` | subtle raise — e.g. the mobile sticky top bar |
+| `--shadow-overlay` | `0 10px 30px -10px rgba(17,24,39,.25)` | the mobile drawer panel; any future dialog/popover |
+| `--overlay` | `rgba(17,24,39,.45)` | the scrim behind the drawer, via `bg-[var(--overlay)]` |
+
+`--shadow-sm`/`--shadow-overlay` are registered as `@theme` tokens (used as `shadow-sm` /
+`shadow-overlay`, never `shadow-[...]` arbitrary values). `--overlay` isn't a shadow — it's
+consumed via the arbitrary-value class, same convention as the `--chrome-*` family.
 
 ---
 
@@ -450,6 +474,34 @@ strip instead:
 
 Full spec for when/why in [§7.2](#72-the-state-machines-visual-language).
 
+### 6.5 Shared component library (v1.1) — Status: BUILT → `web/components/ui/`
+
+Didn't exist before this revision — buttons/cards were class-string constants
+(`lib/styles.ts`) and everything else (inputs, selects, badges, alerts, list rows) was
+copy-pasted per screen, already drifting (three screens still shipped `rounded-lg` against
+this doc's own `rounded-2xl` mandate). Every component below now has a real
+default/hover/focus-visible/active/disabled/loading/error/empty state — marked N/A where a
+state genuinely doesn't apply, never left ambiguous. This table **is** the sign-off
+checklist for the next new component.
+
+| Component | File | Notes |
+|---|---|---|
+| Button states | `lib/styles.ts` (`BTN_BASE`) | focus-visible + active + disabled added to all 4 variants; `active:` finally consumes the previously-unused `--primary-active` token |
+| `<SubmitButton>` | `components/ui/submit-button.tsx` | `useFormStatus`-driven pending state — disabled + `aria-busy` + spinner + label swap. Closes the product-wide "no in-flight feedback" gap (~15 forms) in one primitive, including the AI generation button (§7.2) |
+| `<Spinner>` | `components/ui/spinner.tsx` | `motion-reduce:hidden` — disappears entirely under reduced motion, leaving the text label as the sole signal |
+| `<Skeleton>` | `components/ui/skeleton.tsx` | `animate-pulse`; every route now has a real `loading.tsx` built on this (was: only dashboard) |
+| `<Card>` | `components/ui/card.tsx` | wraps `CARD_STATIC`/`CARD_SURFACE`; `variant="interactive"` *requires* `href` in its own prop shape — the §6.2 false-affordance rule enforced structurally, not just by convention |
+| `<Field>` | `components/ui/field.tsx` | label + input + help + error, wiring `aria-invalid`/`aria-describedby` automatically |
+| `INPUT_BASE` / `TEXTAREA_BASE` / `SELECT_BASE` / `FILE_INPUT_BASE` | `lib/styles.ts` | inputs/textareas keep plain `focus:` (deliberate — see below); selects/file inputs get `focus-visible:` (actuated like a button, not typed into) |
+| `<Badge>` vs `<FilterPill>` | `components/ui/badge.tsx`, `components/ui/filter-pill.tsx` | kept as separate components on purpose — a static badge must never look tappable. `FilterPill` gets real hover/focus-visible/active and `min-h-11` below `md` |
+| `<Alert>` | `components/ui/alert.tsx` | replaces ad hoc banner markup (error/warning/notice/success), now used consistently on every screen that surfaces a message |
+| `<List>` / `<ListRow>` / `<ListRowEmpty>` | `components/ui/list.tsx` | the `divide-y … rounded-2xl` pattern; `ListRow` stacks to a column below `sm` |
+
+**Focus convention, stated once so it isn't "fixed" into false uniformity later:** buttons,
+selects, file inputs, radios use `focus-visible:` (keyboard-only ring). Text inputs and
+textareas use plain `focus:` — a ring on mouse click is expected there, you're about to
+type. Both use `--ring` on light surfaces, `--chrome-ring` inside the drawer/rail (§2.2.1).
+
 ---
 
 ## 7. AI-native translation
@@ -473,33 +525,27 @@ types anything twice, including context.
 
 ### 7.2 The state machine's visual language
 
-**Not built yet.** `web/app/(app)/students/[studentId]/report/page.tsx`'s draft →
-approved → published → rejected lifecycle currently has exactly one visual signal: a single
-`rounded-full` text pill (`statusBadgeClass`, grey/green/blue/red tints). That's a real gap
-— "sign-off is a feature, not a limitation" (CLAUDE.md) deserves to *look* like a feature,
-not read as a status word someone has to parse. This is the canonical spec for the next
-task that touches this page:
+**Status: BUILT → `web/app/(app)/students/[studentId]/report/page.tsx`.** v1.0 called this
+"not built yet" — that was already stale by the time this v1.1 audit ran. The full pattern
+below is live, wired into the actual page; this section is now a description of the
+reference implementation, not a spec for unbuilt work. When you touch this page, read the
+code, not this prose — the prose here can drift, the code can't.
 
-**A left-border accent on the content card, encoding state by colour AND pattern**, so
-state reads at a glance without reading the badge text — see the mapping in
-[§2.3](#23-provenance-accent-mapping-ai-content-state-machine) and the implementation
-note in [§6.4](#64-state-accent-bar-draftapprovedpublishedrejected--implementation-note).
-Colour alone is never sufficient (accessibility minimum, §10) — pattern (dashed vs solid)
-carries the same information for anyone who can't distinguish the colours.
+**A left-border accent on the content card, encoding state by colour AND pattern** — see
+[§2.3](#23-provenance-accent-mapping-ai-content-state-machine) and
+[§6.4](#64-state-accent-bar-draftapprovedpublishedrejected--implementation-note). Built as
+`stateAccentClass()` + `.state-accent-*` (`globals.css`), applied to the draft card's
+absolutely-positioned left strip. Colour alone is never sufficient (§10) — pattern (dashed vs
+solid) carries the same information for anyone who can't distinguish the colours.
 
-**Approval attribution as a first-class element, not a small grey afterthought.** Today:
-`text-xs text-muted`, one line, easy to miss. Spec: `text-sm text-foreground`, a filled
-circle-check mark (`✓` in a solid `--success` circle, or an inline SVG check-in-circle),
-the approver's name, and the timestamp — positioned directly under the state badge, above
-the fold, not below the edit form. Tie this explicitly to CLAUDE.md's own words: *"sign-off
-is a feature, not a limitation."* An approval line that reads like a footnote undersells the
-one thing that makes this safe to send to a parent.
+**Approval attribution as a first-class element.** Built as `<ApprovalMark>` (a filled
+`--success` circle-check) + `text-sm text-foreground` "Approved by {name} on {date}",
+positioned directly under the state badge. `{name}` resolves to "you" or a real staff-roster
+name, never a generic "a colleague" when a real name is available.
 
-**A distinct "edited" indicator when `edited_body` diverges from `body`.** Currently
-invisible — the page silently prefers `edited_body` over `body` with no signal that a human
-changed the AI's words at all. Spec: when `edited_body` is set and differs from `body`, show
-a small `text-xs text-subtle` line with a pencil glyph — *"Edited — this is not the AI's
-original wording."*
+**A distinct "edited" indicator when `edited_body` diverges from `body`.** Built: a
+`text-xs text-subtle` line with a pencil glyph, "✏️ Edited — this is not the AI's original
+wording," shown whenever `edited_body` is set and differs from `body`.
 
 **Known data-model gap, flagged rather than fabricated:** the `ai_content` table (per
 `AiContentRow` in the report page) has `approved_by`/`approved_at` but **no
@@ -514,6 +560,17 @@ appearing after Generate gets `animate-fade-in` (§5.2) — neutral, "this is ne
 approve/reject/publish action gets `animate-state-flash` (§5.3) — a one-time colour pulse
 tied to the decision. Don't conflate the two: one is the AI finishing a task, the other is a
 human making a call. They should not look the same.
+
+**The one real gap this v1.1 audit found: no in-flight generation feedback — now fixed.**
+Status: BUILT → `web/components/ui/submit-button.tsx` +
+`web/components/ui/generation-progress-bar.tsx`. "Generate comment" used to give zero visual
+feedback for the several seconds `ai.run()` takes — no spinner, no disabled state, no
+double-submit guard, and the `--animate-shimmer`/`--animate-indeterminate` tokens sat
+defined-but-unused in `globals.css`. `<SubmitButton>` (disabled + `aria-busy` + spinner +
+label swap, via `useFormStatus`) and `<GenerationProgressBar>` (the indeterminate bar,
+rendered only while pending) close this — and, because `<SubmitButton>` is generic, every
+other Server-Action form in the product picked up a pending state in the same stroke, not
+just this one AI surface.
 
 ### 7.3 CRUD stays boring, on purpose
 
@@ -688,9 +745,51 @@ checklist card's shape, `bg-surface-raised`, `rounded-2xl`, `animate-pulse` (Tai
 built-in utility, already reduced-motion-safe by default via Tailwind's own CSS).
 
 **`web/app/(app)/error.tsx`** (segment-level, covers every page under the shell) — plain
-copy, a retry button using Next's provided `reset()`, and the support email as a fallback.
-Exact copy in [§9](#9-the-four-states--the-standard-every-screen-is-held-to) and
+copy, a retry button using Next's provided `unstable_retry()`, and the support email as a
+fallback. Exact copy in [§9](#9-the-four-states--the-standard-every-screen-is-held-to) and
 [§11](#11-copy-tone).
+
+### 8.4 The mobile shell — Status: BUILT → `web/app/(app)/_components/mobile-shell.tsx`
+
+**This was the single biggest gap this v1.1 audit found**, and the one §12 (v1.0) flagged
+but didn't build against: the shell rendered a fixed, non-collapsing `w-60` (240px) sidebar
+at **every** viewport width, leaving ~71px of usable content on a 375px phone. Every
+authenticated page inherited this; only login/signup (which render outside the shell) were
+mobile-safe.
+
+**Breakpoint: `md` (768px), Tailwind default — no custom breakpoints.** Below `md`: a sticky
+top bar (hamburger + wordmark) and, on tap, an off-canvas left drawer. At `md`+: the original
+persistent rail, unchanged except `hidden md:flex`.
+
+**Not a bottom nav, deliberately.** The nav is admin-weighted (Dashboard, Classes, Students,
+Import students, Invite a colleague) — a bottom nav would over-elevate occasional admin
+tasks and caps at ~5 items with no room to grow. The mobile-primary personas (a teacher
+taking a register, a parent) are the separate Expo apps (CLAUDE.md's technical spine); this
+web shell is desktop-primary with a mobile *fallback*, and a hamburger drawer is the
+zero-training pattern for that.
+
+**The drawer reuses every `--chrome` token and the exact same `<SidebarNav>` the rail uses**
+— same navy surface, same nav items, just re-parented behind a `--overlay` scrim (§2.2 adds
+`--shadow-overlay`/`--overlay` for exactly this). `<SidebarNav>` gained one new optional prop,
+`onNavigate`, so the drawer can close itself on a real navigation click; the desktop rail
+simply doesn't pass it.
+
+**Accessibility (the one genuinely new interactive widget in the product, keyboard-complete
+from day one):** `role="dialog"` + `aria-modal="true"`, focus trapped while open, **Esc
+closes**, focus **returns to the hamburger** on close, hamburger carries
+`aria-expanded`/`aria-controls`, body scroll locked while open. Drawer entrance uses the
+existing `animate-fade-in` (§5.2) — user-triggered, so it's transition motion, not ambient —
+rather than a new custom transform transition; this reuses infrastructure already
+reduced-motion-safe instead of adding a second animation to maintain.
+
+**Per-screen fixes** (the shell fix resolves ~80% automatically, since every page is already
+a single centered column): students/invites' side-by-side inputs stack below `sm`
+(`flex-col gap-3 sm:flex-row`); the import **map** screen's CSV-header-beside-select row —
+the one outright horizontal-scroll trigger found — stacks the same way; the import
+**review** screen's field grid is `grid-cols-1 sm:grid-cols-2 md:grid-cols-3` (was
+`grid-cols-2 sm:grid-cols-3`, cramped even before the shell squeeze); the report page's
+mono generation-metadata line stacks below `sm`. Touch targets below `md`: interactive
+controls get `min-h-11` (44px) — see `<FilterPill>` (§6.5) for the concrete pattern.
 
 ---
 
@@ -725,8 +824,12 @@ Plain English, what broke, what to do — no stack traces, no error codes, ever.
 >
 > `[ Try again ]` `[ Email support ]`
 
-`[ Try again ]` calls Next's `reset()`. `[ Email support ]` is a plain `mailto:` link — no
-ticketing system to log into, no form to fill in twice.
+`[ Try again ]` calls Next 16's `unstable_retry()` (the renamed `reset()` prop — confirmed
+against the vendored docs, not assumed). `[ Email support ]` is a plain `mailto:` link — no
+ticketing system to log into, no form to fill in twice. Status: BUILT →
+`web/app/(app)/error.tsx` (covers every page under the shell) and, as of v1.1,
+`web/app/(auth)/error.tsx` (the `(auth)` group — login/signup/logout — had no boundary at
+all before this revision).
 
 ### Full (1,400 students, 12 years of history)
 The dashboard's two count queries (`hasClasses`, `hasStudents`) only ever evaluate to a
@@ -798,14 +901,39 @@ does the dashboard become genuinely different once `hasClasses && hasStudents` h
 for, say, 30 days, and if so, what's actually useful there versus what's just decoration
 borrowed from a marketing mockup?
 
-**The shell's fixed 240px sidebar has no responsive/mobile behaviour**, and this pass
-doesn't add any — confirmed by reading `web/app/(app)/layout.tsx`: no breakpoints, no
-collapse, no hamburger, at any width. Per design principle 2 ("phone-first for teachers"),
-this is worth flagging even though it's explicitly out of scope here: until the React
-Native/Expo teacher app ships, teachers currently have **no other way** to reach this
-product than this same fixed-width web shell. A teacher opening `/students/[id]/report` on
-a phone today gets a squeezed 240px sidebar eating over half a narrow viewport. This pass
-keeps that behaviour identical (zero regression, matches the Architect-confirmed scope
-boundary) — but recommend a near-term follow-up spec for a collapsible/hamburger chrome
-nav below the `md` breakpoint, reusing the same `--chrome` tokens, before the Expo app is
-the only mobile plan.
+~~**The shell's fixed 240px sidebar has no responsive/mobile behaviour**~~ — **RESOLVED in
+v1.1, see [§8.4](#84-the-mobile-shell--status-built--webappappcomponentsmobile-shelltsx).**
+This was flagged here in v1.0 as an open question rather than built against; the v1.1 audit
+made it the top-priority fix. Kept here, struck through, as the record of when and why it
+moved from "flagged" to "built" — not deleted, since that history is exactly what this
+section exists to preserve.
+
+---
+
+## 13. Changelog
+
+Replaces the frozen "v1.0, written 2026-07-21" framing — this doc is living, not a one-time
+artifact. Going forward: when a `SPEC` pattern ships, flip its tag to `BUILT → <path>` in the
+same PR, same discipline as this entry.
+
+**2026-07-27 — v1.1.** Full mobile/AI-native/component-states audit (three parallel
+code-level agents + a `product-designer` pass), Claude Design mockups produced for every
+token/component/pattern below, then implemented:
+- Mobile shell built (§8.4) — the top-priority fix; the shell had zero responsive behaviour
+  before this revision (one `sm:` class existed in the entire product app).
+- §7.2's AI content provenance machine corrected from "not built yet" to `BUILT` — it had
+  already shipped, undetected by this doc, before this audit.
+- The one real AI-native gap found (no in-flight generation feedback) fixed via
+  `<SubmitButton>` + `<GenerationProgressBar>` (§7.2), which also gave every other
+  Server-Action form in the product a pending state in the same stroke.
+- New shared component library, `web/components/ui/` (§6.5) — did not exist before.
+- New elevation/overlay tokens (§2.4) for the drawer and future dialogs/popovers.
+- §9's `unstable_retry()` correction (v1.0's copy still showed the pre-Next-16 `reset()`
+  name), and a new `(auth)` group error boundary (had none before).
+- Every `Status:` tag added in this revision reflects what was verified against the actual
+  code at time of writing, not assumed from the previous version of this document.
+
+**2026-07-21 — v1.0.** Initial version: colour tokens (`--chrome` navy family + computed
+contrast), type/spacing/radius scales, motion philosophy, a partial component section, the
+AI-native translation spec, the dashboard+shell buildable spec, the four-states standard,
+accessibility minimums, copy tone, and open questions.
