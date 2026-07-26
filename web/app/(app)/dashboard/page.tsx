@@ -1,7 +1,52 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/session";
-import { CARD_STATIC } from "@/lib/styles";
+import { getOnboardingState, type OnboardingState } from "@/lib/onboarding/state";
+import { CARD_STATIC, BUTTON_PRIMARY } from "@/lib/styles";
+
+interface OnboardingCard {
+  heading: string;
+  body: string;
+  href: string;
+  cta: string;
+}
+
+// Replaces the old static, count-derived 3-step checklist (create a class →
+// add a student → enrol) with the real onboarding_state machine (migration
+// 20260726120000) — a school that later drops to 0 students no longer
+// "un-onboards," and this card disappears PERMANENTLY once `completed_at` is
+// set, rather than being re-derived from live counts on every load.
+function resolveOnboardingCard(
+  onboarding: OnboardingState | null,
+  isEstablished: boolean,
+): OnboardingCard | null {
+  if (onboarding?.completedAt) return null;
+
+  // No row exists AND the school already clearly has classes+students: this
+  // predates the onboarding_state migration entirely, not a school that
+  // genuinely needs onboarding with no way to ever mark itself "done". This
+  // is a one-time bootstrap fallback, not ongoing count-derived progress
+  // tracking (the whole bug this feature fixes) -- it only ever fires for a
+  // membership that has NEVER had a row, and it only ever suppresses the
+  // card; it never fabricates a completed_at or blocks anything else.
+  if (!onboarding && isEstablished) return null;
+
+  if (onboarding?.choices?.fork === "fresh") {
+    return {
+      heading: "You're set up to start fresh.",
+      body: "The guided steps for your first class, students, and report card are coming very soon. In the meantime, you can create a class yourself whenever you're ready.",
+      href: "/classes",
+      cta: "Go to Classes",
+    };
+  }
+
+  return {
+    heading: "Get your school set up",
+    body: "A few quick questions to get your first class, students, and report card ready.",
+    href: "/onboarding",
+    cta: "Get started",
+  };
+}
 
 export default async function DashboardPage() {
   const membership = await getCurrentMembership();
@@ -13,7 +58,7 @@ export default async function DashboardPage() {
   // safe. RLS's `is_school_staff`/`is_school_member` policies are what
   // actually stop this from ever returning another school's rows, even if
   // this filter were removed or wrong.
-  const [{ count: classCount }, { count: studentCount }] = await Promise.all([
+  const [{ count: classCount }, { count: studentCount }, onboarding] = await Promise.all([
     supabase
       .from("classes")
       .select("id", { count: "exact", head: true })
@@ -24,10 +69,11 @@ export default async function DashboardPage() {
       .select("id", { count: "exact", head: true })
       .eq("school_id", membership.schoolId)
       .is("deleted_at", null),
+    getOnboardingState(supabase, membership.schoolId, membership.userId),
   ]);
 
-  const hasClasses = (classCount ?? 0) > 0;
-  const hasStudents = (studentCount ?? 0) > 0;
+  const isEstablished = (classCount ?? 0) > 0 && (studentCount ?? 0) > 0;
+  const card = resolveOnboardingCard(onboarding, isEstablished);
 
   return (
     <div className="flex max-w-2xl flex-col gap-8 animate-fade-in">
@@ -40,50 +86,15 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <div className={CARD_STATIC}>
-        <h2 className="text-sm font-medium text-foreground">Get to your first report card</h2>
-        <p className="mt-1 text-sm text-muted">
-          A report needs a class, a student, and that student enrolled in the class. Three quick
-          steps:
-        </p>
-        <ol className="mt-4 flex flex-col gap-2 text-sm">
-          <li className="flex items-center gap-2">
-            <StepBadge done={hasClasses} n={1} />
-            <Link href="/classes" className="text-accent underline">
-              Create a class
-            </Link>
-            <span className="text-muted">— e.g. &ldquo;8A Mathematics&rdquo;</span>
-          </li>
-          <li className="flex items-center gap-2">
-            <StepBadge done={hasStudents} n={2} />
-            <Link href="/students" className="text-accent underline">
-              Add a student
-            </Link>
-          </li>
-          <li className="flex items-center gap-2">
-            <StepBadge done={hasClasses && hasStudents} n={3} />
-            <Link href="/students" className="text-accent underline">
-              Enrol the student in the class
-            </Link>
-            <span className="text-muted">— then open their report page</span>
-          </li>
-        </ol>
-      </div>
+      {card && (
+        <div className={CARD_STATIC}>
+          <h2 className="text-sm font-medium text-foreground">{card.heading}</h2>
+          <p className="mt-1 text-sm text-muted">{card.body}</p>
+          <Link href={card.href} className={`${BUTTON_PRIMARY} mt-4 inline-flex`}>
+            {card.cta}
+          </Link>
+        </div>
+      )}
     </div>
-  );
-}
-
-function StepBadge({ done, n }: { done: boolean; n: number }) {
-  return (
-    <span
-      className={
-        done
-          ? "flex h-5 w-5 items-center justify-center rounded-full bg-success text-xs font-medium text-white"
-          : "flex h-5 w-5 items-center justify-center rounded-full border border-border-strong text-xs font-medium text-subtle"
-      }
-    >
-      <span aria-hidden="true">{done ? "✓" : n}</span>
-      <span className="sr-only">{done ? `Step ${n}, complete` : `Step ${n}, not yet done`}</span>
-    </span>
   );
 }
