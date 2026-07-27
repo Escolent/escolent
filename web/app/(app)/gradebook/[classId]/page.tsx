@@ -14,9 +14,9 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { BUTTON_PRIMARY } from "@/lib/styles";
 import { classAverage, countEntry } from "@/lib/gradebook/marks";
 import { isEditableProvenance, provenanceLabel } from "@/lib/gradebook/provenance";
-import { resolveCurrentTerm, type Term } from "@/lib/gradebook/terms";
-import { TermPicker } from "../_components/term-picker";
-import { MobileGridToggle } from "../_components/mobile-grid-toggle";
+import { resolveCurrentTerm, type Term } from "@/lib/terms/terms";
+import { TermPicker } from "@/components/ui/term-picker";
+import { MobileGridToggle } from "@/components/ui/mobile-grid-toggle";
 import { createAssessment } from "./actions";
 
 interface ClassRow {

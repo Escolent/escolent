@@ -11,8 +11,8 @@ import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
 import { BUTTON_PRIMARY } from "@/lib/styles";
 import { classAverage } from "@/lib/gradebook/marks";
 import { provenanceLabel } from "@/lib/gradebook/provenance";
-import { resolveCurrentTerm, type Term } from "@/lib/gradebook/terms";
-import { TermPicker } from "../../../_components/term-picker";
+import { resolveCurrentTerm, type Term } from "@/lib/terms/terms";
+import { TermPicker } from "@/components/ui/term-picker";
 
 interface StudentRow {
   id: string;

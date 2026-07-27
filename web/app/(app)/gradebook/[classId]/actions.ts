@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
-import { resolveCurrentStaffId } from "@/lib/gradebook/current-staff";
+import { resolveCurrentStaffId } from "@/lib/staff/current-staff";
 
 // INSERT into `assignments` ("New assessment", Screen 2 -> 3). UI vocabulary
 // is "assessment" (design spec pt 5); the table stays `assignments`. Per

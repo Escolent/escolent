@@ -14,6 +14,7 @@ const LINKS: { href: string; label: string; exact: boolean }[] = [
   { href: "/classes", label: "Classes", exact: false },
   { href: "/students", label: "Students", exact: false },
   { href: "/gradebook", label: "Gradebook", exact: false },
+  { href: "/attendance", label: "Attendance", exact: false },
   { href: "/import", label: "Import students", exact: false },
 ];
 

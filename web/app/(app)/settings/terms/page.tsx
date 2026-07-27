@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field";
 import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/lib/styles";
-import { groupTermsByAcademicYear, toDateOnly, type Term } from "@/lib/gradebook/terms";
+import { groupTermsByAcademicYear, toDateOnly, type Term } from "@/lib/terms/terms";
 import { addTerm, editTerm } from "./actions";
 
 export default async function TermsSettingsPage() {

@@ -226,6 +226,18 @@ class Seed:
     submission_a: UUID
     submission_b: UUID
 
+    # Attendance (migration 20260727140000_attendance.sql). One SUBMITTED
+    # register + one mark + one amendment row per school -- the amendment is
+    # seeded directly (not by actually re-submitting) since the fixture only
+    # needs a real row to exist for the generic cross-tenant SELECT loop, the
+    # same reasoning the gradebook fixture above uses for its own rows.
+    attendance_register_a: UUID
+    attendance_register_b: UUID
+    attendance_mark_a: UUID
+    attendance_mark_b: UUID
+    attendance_amendment_a: UUID
+    attendance_amendment_b: UUID
+
 
 # All school_id-bearing tables, verbatim per the task's scenario-3/4 list,
 # plus the three gradebook tables (migration 20260727120000_gradebook.sql).
@@ -248,12 +260,24 @@ SCHOOL_SCOPED_TABLES = [
     "terms",
     "assignments",
     "submissions",
+    "attendance_registers",
+    "attendance_marks",
+    "attendance_register_amendments",
 ]
 
 # Subset of the above that actually has an UPDATE policy for `authenticated`
 # (audit_events and ai_generations deliberately have none -- see migration
-# 20260718120300_rls_policies.sql).
-UPDATABLE_TABLES = [t for t in SCHOOL_SCOPED_TABLES if t not in ("audit_events", "ai_generations")]
+# 20260718120300_rls_policies.sql. attendance_register_amendments is the
+# same shape: an append-only call log, enforced by convention/omission of a
+# policy rather than the heavier trigger/revoke machinery reserved for
+# audit_events itself -- see 20260727140000_attendance.sql). Excluding these
+# from UPDATABLE_TABLES isn't required for the cross-school update test to
+# PASS (an update denied to everyone trivially also fails for a foreign
+# school), it's about keeping that test's claim honest: for these three
+# tables "0 rows affected" proves blanket denial, not tenant isolation.
+UPDATABLE_TABLES = [
+    t for t in SCHOOL_SCOPED_TABLES if t not in ("audit_events", "ai_generations", "attendance_register_amendments")
+]
 
 
 # ---------------------------------------------------------------------------
@@ -619,6 +643,52 @@ def seed(conn) -> Seed:
         )
         submission_b = cur.fetchone()[0]
 
+        # Attendance (migration 20260727140000_attendance.sql). One
+        # SUBMITTED register + one mark per school, dated in 2099 (same
+        # reasoning as term_a_2 above: guaranteed never to collide with
+        # anything else this fixture or a real school's own data could
+        # plausibly contain).
+        cur.execute(
+            "insert into public.attendance_registers "
+            "(school_id, class_id, date, status, submitted_by, submitted_at, submitted_via) "
+            "values (%s, %s, '2099-02-02', 'submitted', %s, now(), 'manual') returning id",
+            (school_a, class_a, staff_a_staff_id),
+        )
+        attendance_register_a = cur.fetchone()[0]
+        cur.execute(
+            "insert into public.attendance_registers "
+            "(school_id, class_id, date, status, submitted_by, submitted_at, submitted_via) "
+            "values (%s, %s, '2099-02-02', 'submitted', %s, now(), 'manual') returning id",
+            (school_b, class_b, staff_b_staff_id),
+        )
+        attendance_register_b = cur.fetchone()[0]
+
+        cur.execute(
+            "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+            "values (%s, %s, %s, 'present') returning id",
+            (school_a, attendance_register_a, student_a1),
+        )
+        attendance_mark_a = cur.fetchone()[0]
+        cur.execute(
+            "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+            "values (%s, %s, %s, 'present') returning id",
+            (school_b, attendance_register_b, student_b1),
+        )
+        attendance_mark_b = cur.fetchone()[0]
+
+        cur.execute(
+            "insert into public.attendance_register_amendments (school_id, register_id, amended_by, before, after) "
+            "values (%s, %s, %s, '[]'::jsonb, '[]'::jsonb) returning id",
+            (school_a, attendance_register_a, staff_a_staff_id),
+        )
+        attendance_amendment_a = cur.fetchone()[0]
+        cur.execute(
+            "insert into public.attendance_register_amendments (school_id, register_id, amended_by, before, after) "
+            "values (%s, %s, %s, '[]'::jsonb, '[]'::jsonb) returning id",
+            (school_b, attendance_register_b, staff_b_staff_id),
+        )
+        attendance_amendment_b = cur.fetchone()[0]
+
     return Seed(
         school_a=school_a,
         school_b=school_b,
@@ -654,6 +724,12 @@ def seed(conn) -> Seed:
         assignment_b=assignment_b,
         submission_a=submission_a,
         submission_b=submission_b,
+        attendance_register_a=attendance_register_a,
+        attendance_register_b=attendance_register_b,
+        attendance_mark_a=attendance_mark_a,
+        attendance_mark_b=attendance_mark_b,
+        attendance_amendment_a=attendance_amendment_a,
+        attendance_amendment_b=attendance_amendment_b,
     )
 
 
@@ -851,6 +927,22 @@ def _cross_tenant_insert(table: str, seed: Seed):
     if table == "submissions":
         return ("insert into public.submissions (school_id, assignment_id, student_id) values (%s, %s, %s)",
                 (b, seed.assignment_a, seed.student_a1))
+    if table == "attendance_registers":
+        # A far-future, non-colliding date -- same isolation-only intent as
+        # terms_no_overlap_per_school's own cross-tenant payload above (the
+        # (class_id, date) unique index is the only OTHER thing that could
+        # reject this insert, and School A's own seed register is dated
+        # 2099-02-02, so 2099-03-03 here can never collide with it).
+        return ("insert into public.attendance_registers (school_id, class_id, date) values (%s, %s, '2099-03-03')",
+                (b, seed.class_a))
+    if table == "attendance_marks":
+        return ("insert into public.attendance_marks (school_id, register_id, student_id, status) "
+                "values (%s, %s, %s, 'present')",
+                (b, seed.attendance_register_a, seed.student_a1))
+    if table == "attendance_register_amendments":
+        return ("insert into public.attendance_register_amendments (school_id, register_id, before, after) "
+                "values (%s, %s, '[]'::jsonb, '[]'::jsonb)",
+                (b, seed.attendance_register_a))
     raise AssertionError(f"no cross-tenant insert payload defined for {table}")
 
 
@@ -1560,5 +1652,162 @@ def test_guardian_cannot_read_gradebook_tables_at_all(conn, seed: Seed, table: s
     doesn't exist yet). A guardian must see ZERO rows even from their OWN
     school's data, unlike students/classes/enrolments where a guardian has a
     real (narrower) read policy."""
+    rows = act(conn, seed.guardian_a1_user, sql.SQL("select id from public.{} where school_id = %s").format(sql.Identifier(table)), (seed.school_a,))
+    assert rows == [], f"Guardian could read school-A rows from {table} -- no guardian policy should exist on this table"
+
+
+# ---------------------------------------------------------------------------
+# 11. Attendance (migration 20260727140000_attendance.sql) -- attendance_
+# registers, attendance_marks, attendance_register_amendments. Same shape as
+# AREA 10: the generic cross-school loops already cover these three tables
+# via SCHOOL_SCOPED_TABLES/UPDATABLE_TABLES. What's added here is what those
+# generic loops can't prove: composite-FK link defenses specific to
+# attendance_marks/attendance_register_amendments, the (class_id, date) and
+# (register_id, student_id) uniqueness invariants the design depends on for
+# "one live register per class per day" / "one live mark per student per
+# register", a happy-path positive control, and guardians being flatly
+# denied all three tables (no guardian read policy exists yet on any of
+# them -- the parent portal that would need one is future work).
+# ---------------------------------------------------------------------------
+
+
+def test_cannot_link_school_a_register_to_school_b_class(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.attendance_registers (school_id, class_id, date) values (%s, %s, '2099-04-04')",
+            (seed.school_a, seed.class_b),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_mark_to_school_b_register(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+            "values (%s, %s, %s, 'present')",
+            (seed.school_a, seed.attendance_register_b, seed.student_a1),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_mark_to_school_b_student(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+            "values (%s, %s, %s, 'present')",
+            (seed.school_a, seed.attendance_register_a, seed.student_b1),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_amendment_to_school_b_register(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.attendance_register_amendments (school_id, register_id, before, after) "
+            "values (%s, %s, '[]'::jsonb, '[]'::jsonb)",
+            (seed.school_a, seed.attendance_register_b),
+            fetch=False,
+        )
+
+
+def test_attendance_registers_unique_index_rejects_a_second_active_register_same_class_same_day(conn, seed: Seed):
+    """attendance_registers_class_date_active_uidx -- a class has at most
+    ONE live register per day; a second insert for the same (class_id,
+    date) must be rejected at the DB layer, not just by application logic
+    (find-or-create in writeRegisterSubmit / approveMarkProposal)."""
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.staff_a_user,
+            "insert into public.attendance_registers (school_id, class_id, date) values (%s, %s, '2099-02-02')",
+            (seed.school_a, seed.class_a),
+            fetch=False,
+        )
+
+
+def test_attendance_registers_unique_index_allows_a_different_day_same_class(conn, seed: Seed):
+    """Positive control for the unique index above -- without this, a suite
+    that is merely too STRICT (rejecting every insert for this class) would
+    pass the test above for the wrong reason."""
+    rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.attendance_registers (school_id, class_id, date) values (%s, %s, '2099-02-03') returning id",
+        (seed.school_a, seed.class_a),
+    )
+    assert len(rows) == 1
+
+
+def test_attendance_marks_unique_index_rejects_a_second_active_mark_same_register_same_student(conn, seed: Seed):
+    """attendance_marks_register_student_active_uidx -- one live mark per
+    student per register; a re-save must upsert the existing row (as
+    planRegisterSave/planSingleMarkSave always do), never accumulate a
+    second one."""
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.staff_a_user,
+            "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+            "values (%s, %s, %s, 'absent')",
+            (seed.school_a, seed.attendance_register_a, seed.student_a1),
+            fetch=False,
+        )
+
+
+def test_soft_deleted_mark_does_not_block_a_new_active_mark_for_the_same_student(conn, seed: Seed):
+    """`where (deleted_at is null)` on the marks unique index -- matches the
+    soft-deletes-everywhere convention the terms exclusion constraint (AREA
+    10) already exercises for its own table."""
+    act(
+        conn, seed.staff_a_user,
+        "update public.attendance_marks set deleted_at = now() where id = %s",
+        (seed.attendance_mark_a,), fetch=False,
+    )
+    rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+        "values (%s, %s, %s, 'absent') returning id",
+        (seed.school_a, seed.attendance_register_a, seed.student_a1),
+    )
+    assert len(rows) == 1
+
+
+def test_staff_can_take_a_register_and_log_an_amendment_in_their_own_school(conn, seed: Seed):
+    """Positive control (design spec's happy path) -- a real 'staff' role
+    member can create a register, mark a student, and log an amendment, all
+    scoped to their own school."""
+    register_rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.attendance_registers "
+        "(school_id, class_id, date, status, submitted_by, submitted_at) "
+        "values (%s, %s, '2099-02-05', 'submitted', %s, now()) returning id",
+        (seed.school_a, seed.class_a, seed.staff_a_staff_id),
+    )
+    register_id = register_rows[0][0]
+
+    mark_rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.attendance_marks (school_id, register_id, student_id, status) "
+        "values (%s, %s, %s, 'present') returning id",
+        (seed.school_a, register_id, seed.student_a1),
+    )
+    assert len(mark_rows) == 1
+
+    amendment_rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.attendance_register_amendments (school_id, register_id, amended_by, before, after) "
+        "values (%s, %s, %s, '[{\"student_id\": \"x\", \"status\": \"present\"}]'::jsonb, "
+        "'[{\"student_id\": \"x\", \"status\": \"absent\"}]'::jsonb) returning id",
+        (seed.school_a, register_id, seed.staff_a_staff_id),
+    )
+    assert len(amendment_rows) == 1
+
+
+@pytest.mark.parametrize("table", ["attendance_registers", "attendance_marks", "attendance_register_amendments"])
+def test_guardian_cannot_read_attendance_tables_at_all(conn, seed: Seed, table: str):
+    """No guardian read policy exists on any of the three attendance tables
+    (flagged, not an oversight -- same reasoning, and the same future
+    parent-portal trigger, as AREA 10's identical gradebook test)."""
     rows = act(conn, seed.guardian_a1_user, sql.SQL("select id from public.{} where school_id = %s").format(sql.Identifier(table)), (seed.school_a,))
     assert rows == [], f"Guardian could read school-A rows from {table} -- no guardian policy should exist on this table"

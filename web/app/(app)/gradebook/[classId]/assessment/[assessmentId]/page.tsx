@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { BUTTON_SECONDARY, SELECT_BASE } from "@/lib/styles";
 import { provenanceLabel } from "@/lib/gradebook/provenance";
-import type { Term } from "@/lib/gradebook/terms";
+import type { Term } from "@/lib/terms/terms";
 import { MarkEntryForm } from "./_components/mark-entry-form";
 import { editAssessment } from "./actions";
 

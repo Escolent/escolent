@@ -7,8 +7,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership } from "@/lib/session";
 import { List, ListRow, ListRowEmpty } from "@/components/ui/list";
-import { resolveCurrentTerm, type Term } from "@/lib/gradebook/terms";
-import { TermPicker } from "./_components/term-picker";
+import { resolveCurrentTerm, type Term } from "@/lib/terms/terms";
+import { TermPicker } from "@/components/ui/term-picker";
 
 interface ClassRow {
   id: string;

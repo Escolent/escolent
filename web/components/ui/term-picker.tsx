@@ -1,6 +1,10 @@
-// Shared across every gradebook screen (Screens 1/2/4) that needs a term
-// filter — one component so "never a flat 48-row list" (design spec §3) is
-// solved once, not re-derived per page.
+// Shared across every screen that needs a term filter — one component so
+// "never a flat 48-row list" (Gradebook design spec §3) is solved once, not
+// re-derived per page. Originally Gradebook-only
+// (app/(app)/gradebook/_components/term-picker.tsx); relocated here
+// 2026-07-27 when Attendance's history screen became the second, unrelated
+// consumer — same trigger, same reasoning as web/lib/terms/terms.ts's own
+// move (see that file's header).
 //
 // A plain Server Component: the "Change term" disclosure is a native
 // <details>/<summary> element, not client-side state — keyboard-accessible
@@ -8,8 +12,8 @@
 // button/link/form" rule (design spec §5) without needing a client
 // component just to toggle a picker open.
 import { FilterPill } from "@/components/ui/filter-pill";
-import type { Term } from "@/lib/gradebook/terms";
-import { groupTermsByAcademicYear } from "@/lib/gradebook/terms";
+import type { Term } from "@/lib/terms/terms";
+import { groupTermsByAcademicYear } from "@/lib/terms/terms";
 
 export function TermPicker({
   terms,

@@ -607,6 +607,18 @@ table this product needs. `<List>`/`<ListRow>` (§6.5) is a stacked list; this i
 grid: students (rows) × assessments (columns), a shape `<List>` can't express. Full spec:
 Gradebook Screen 2 in the design-blueprint plan record.
 
+**Confirmed general, not a Gradebook one-off (2026-07-27):** Attendance's Screen 3 (class
+attendance history — students × dates) reuses this component unchanged, exactly the fit the
+Attendance design spec's own §8 predicted ("students × dates is exactly students ×
+assessments in shape"). Cells there are a status glyph (letter + colour, per §10 — see
+§6.8's `<StatusSelect>` for the same colour vocabulary) rather than a mark, but the grid
+itself needed no changes. `<MobileGridToggle>` (the mobile segmented-toggle fallback,
+`components/ui/mobile-grid-toggle.tsx`) and `<TermPicker>` (`components/ui/term-picker.tsx`)
+were relocated from Gradebook's own `_components/` into `components/ui/` at the same time,
+for the same reason `web/lib/terms/terms.ts` was relocated out of `web/lib/gradebook/` — a
+second, unrelated feature needing a component is exactly the point a feature-owned path
+stops making sense.
+
 **Shape:** a horizontally-scrollable `<table>` with a sticky first column (row identity —
 here, student name, itself a link) and a sticky header row (column identity — here, each
 assessment, itself a link to that assessment's entry screen). Cell values render in Geist
@@ -636,10 +648,43 @@ Built exactly to this spec (2026-07-27): a real `<table>`, sticky first column A
 header row (both `position: sticky`, no JS), `<th scope="row">`/`<th scope="col">`, Geist
 Mono cell values, `—` (muted) for a blank cell, `hidden md:block` so it structurally cannot
 render below `md` — the caller (Gradebook Screen 2,
-`web/app/(app)/gradebook/[classId]/page.tsx`) supplies the two `<List>` fallback views for
-small screens itself; this component has no opinion on what replaces it there. No new
-colour/spacing/radius token, as specified. The grade-band-colour question above remains
+`web/app/(app)/gradebook/[classId]/page.tsx`; Attendance Screen 3,
+`web/app/(app)/attendance/[classId]/history/page.tsx`) supplies the two `<List>` fallback
+views for small screens itself; this component has no opinion on what replaces it there. No
+new colour/spacing/radius token, as specified. The grade-band-colour question above remains
 undecided and out of v1.00, exactly as flagged.
+
+### 6.8 Per-student status selector — Status: BUILT → `web/components/ui/status-select.tsx`
+
+New pattern from the Attendance design pass (2026-07-27, spec §8) — the one genuinely new
+*component* pattern that build needed. A compact segmented **radio group** of four status
+chips (Present/Late/Absent/Excused), bound to one student's attendance for one day
+(Attendance Screen 2 — the register). Deliberately **not** `<FilterPill>` (§6.5): a
+`FilterPill` is a filter, this is a single-select radio bound to a record, and a status chip
+must be a real `<input type="radio">` inside a real `role="radiogroup"`, never a
+toggle-looking `<button>` — the same "a control must announce its role" discipline §6.5
+already established. `aria-label` on the group is `"{studentName}, attendance"`, so a screen
+reader announces "Aisha Patel, attendance: Present, selected; Late; Absent; Excused" (§10).
+`min-h-11` on every chip below `md` — the one screen in the product used one-handed, standing
+up, so this is non-negotiable here specifically, not just the usual mobile courtesy.
+
+**Contrast decision, recorded exactly as specified:** the selected chip is a **tinted**
+selection (`bg-{status}/10 text-{status} border-{status}`), never a solid fill. A solid
+`--warning` fill with white text sits at a bare ~4.5:1 AA pass — the exact "technically
+passes but I don't trust it for a control tapped all day" case this document's contrast
+discipline refuses. The tinted pattern keeps the coloured text on white (`#b45309` on white
+≈5.9:1, `#166534` ≈6.4:1, `#b91c1c` ≈5.9:1 — all comfortably clear of AA) and reuses the
+exact grammar `<TierBadge>` (§6.6) already established (`bg-tier/10 text-tier`) — no new
+colour token. Present → `--success`, Late → `--warning`, Absent → `--danger`. Excused
+deliberately does **not** join that red/amber/green vocabulary (`border-border-strong
+bg-surface-raised text-foreground` instead) — it's a reason given, not a severity, so giving
+it a fourth "status colour" would misleadingly imply a scale Excused isn't part of.
+Unselected chips: `border-border text-muted` (matches `<FilterPill>`'s own inactive state).
+
+Same letter+colour+label vocabulary (P/L/A/E) is reused, via a small shared
+`ATTENDANCE_STATUS_META` map (`web/lib/attendance/status-meta.ts`), by the §6.7 history grid's
+cells and the student attendance screen's "days not present" list — one place the
+letter/colour/label triple is defined, not three ad hoc copies.
 
 ---
 

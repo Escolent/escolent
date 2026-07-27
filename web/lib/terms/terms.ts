@@ -1,11 +1,18 @@
-// Escolent gradebook — pure term-resolution logic. No Supabase import, no
-// `fetch`, nothing async — same discipline as web/lib/import/*.ts, so this is
+// Escolent — pure term-resolution logic. No Supabase import, no `fetch`,
+// nothing async — same discipline as web/lib/import/*.ts, so this is
 // unit-testable without a live database (see terms.test.ts).
 //
+// Relocated 2026-07-27 from web/lib/gradebook/terms.ts to this neutral home:
+// `terms` is a shared spine concept (ADR-010), and Attendance became the
+// SECOND feature to depend on `resolveCurrentTerm`/`groupTermsByAcademicYear`
+// — a second, unrelated consumer is exactly the point a "gradebook-owned"
+// path stops making sense. Gradebook's own imports were updated to match;
+// nothing about the logic itself changed in the move.
+//
 // A term's non-overlap is enforced in the database (the
-// `terms_no_overlap_per_school` exclusion constraint in the gradebook
-// migration) — that is what lets this file assume "at most one term contains
-// any given date" rather than re-checking it here.
+// `terms_no_overlap_per_school` exclusion constraint, originally shipped in
+// the gradebook migration) — that is what lets this file assume "at most one
+// term contains any given date" rather than re-checking it here.
 
 export interface Term {
   id: string;
