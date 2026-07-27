@@ -13,6 +13,7 @@ const LINKS: { href: string; label: string; exact: boolean }[] = [
   { href: "/dashboard", label: "Dashboard", exact: true },
   { href: "/classes", label: "Classes", exact: false },
   { href: "/students", label: "Students", exact: false },
+  { href: "/gradebook", label: "Gradebook", exact: false },
   { href: "/import", label: "Import students", exact: false },
 ];
 
@@ -47,7 +48,15 @@ export function SidebarNav({
         <NavItem
           href="/settings/invites"
           label="Invite a colleague"
-          active={isActive("/settings", false)}
+          active={isActive("/settings/invites", false)}
+          onNavigate={onNavigate}
+        />
+      )}
+      {canInvite && (
+        <NavItem
+          href="/settings/terms"
+          label="Terms"
+          active={isActive("/settings/terms", false)}
           onNavigate={onNavigate}
         />
       )}

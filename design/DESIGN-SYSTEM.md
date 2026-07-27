@@ -600,6 +600,47 @@ already happened and was saved. The comparison is still live (not hardcoded off)
 surfaces a real diff if that persistence choice ever changes, rather than needing this
 component revisited.
 
+### 6.7 Sticky-column data grid — Status: BUILT → `web/components/ui/data-grid.tsx`
+
+New pattern from the Gradebook design pass (2026-07-27) — the first genuine 2-axis data
+table this product needs. `<List>`/`<ListRow>` (§6.5) is a stacked list; this is a real
+grid: students (rows) × assessments (columns), a shape `<List>` can't express. Full spec:
+Gradebook Screen 2 in the design-blueprint plan record.
+
+**Shape:** a horizontally-scrollable `<table>` with a sticky first column (row identity —
+here, student name, itself a link) and a sticky header row (column identity — here, each
+assessment, itself a link to that assessment's entry screen). Cell values render in Geist
+Mono (§3 — a mark is "a number a bursar might paste"). Uses only existing tokens: border/
+surface/surface-raised for zebra striping, `rounded-2xl` container, existing text tokens.
+**No new colour, spacing, or radius token.**
+
+**Mobile (below `md`):** the grid never renders on a phone — no horizontal-scroll table,
+ever (§8.4's mobile-first discipline). It collapses to two `<List>` views instead (one
+row-identity-first, one column-identity-first), reachable via a segmented toggle. This is
+the mobile *pattern* for any future 2-axis grid, not a one-off for Gradebook specifically.
+
+**Accessibility:** a real `<table>` with `<th scope>` on both the sticky column and the
+header row, so the row/column relationship is announced correctly — never a styled `<div>`
+grid. Provenance/status badges inside cells are always text, never colour-only (§10),
+consistent with every other status surface in this document.
+
+**Deliberately not decided here — flagged as its own future decision, not drift:** whether
+a future numeric surface (this grid, or anywhere else a value could be judged "good" or
+"bad") ever gets colour-coding — e.g. a failing mark in red. Gradebook's own design pass
+recommended against it for v1.00 (a mark is a fact on a child's record, not an alert;
+principle 3, "boring is a feature") and none exists today. If this is ever wanted, it
+needs a real token decision plus a non-colour redundant signal (§10) — not an ad hoc
+`text-danger` dropped into a cell.
+
+Built exactly to this spec (2026-07-27): a real `<table>`, sticky first column AND sticky
+header row (both `position: sticky`, no JS), `<th scope="row">`/`<th scope="col">`, Geist
+Mono cell values, `—` (muted) for a blank cell, `hidden md:block` so it structurally cannot
+render below `md` — the caller (Gradebook Screen 2,
+`web/app/(app)/gradebook/[classId]/page.tsx`) supplies the two `<List>` fallback views for
+small screens itself; this component has no opinion on what replaces it there. No new
+colour/spacing/radius token, as specified. The grade-band-colour question above remains
+undecided and out of v1.00, exactly as flagged.
+
 ---
 
 ## 7. AI-native translation

@@ -209,8 +209,26 @@ class Seed:
     ai_content_a1_published: UUID
     ai_content_a2_published: UUID
 
+    # Gradebook (migration 20260727120000_gradebook.sql). One term, one
+    # assignment, one submission per school -- term_a/term_b are the
+    # FIRST of the four terms the schools_after_insert_seed_terms trigger
+    # already seeded for every school created by `_signup` above, reused
+    # rather than inserting a fifth (per the plan's own "reusing the
+    # trigger-seeded terms where convenient"). A second term per school
+    # (term_a_2) is seeded separately, back-to-back with no gap, purely for
+    # the cross-term-scoping test (10c below) -- it must NOT overlap term_a,
+    # so it starts the day after term_a's own seeded range ends.
+    term_a: UUID
+    term_a_2: UUID
+    term_b: UUID
+    assignment_a: UUID
+    assignment_b: UUID
+    submission_a: UUID
+    submission_b: UUID
 
-# All school_id-bearing tables, verbatim per the task's scenario-3/4 list.
+
+# All school_id-bearing tables, verbatim per the task's scenario-3/4 list,
+# plus the three gradebook tables (migration 20260727120000_gradebook.sql).
 SCHOOL_SCOPED_TABLES = [
     "students",
     "guardians",
@@ -227,6 +245,9 @@ SCHOOL_SCOPED_TABLES = [
     "external_id_map",
     "invites",
     "memberships",
+    "terms",
+    "assignments",
+    "submissions",
 ]
 
 # Subset of the above that actually has an UPDATE policy for `authenticated`
@@ -543,6 +564,61 @@ def seed(conn) -> Seed:
             (school_b, owner_b_user, str(student_b1)),
         )
 
+        # Gradebook (migration 20260727120000_gradebook.sql). `_signup` above
+        # already fired schools_after_insert_seed_terms for both schools, so
+        # each has 4 default terms -- reuse the first one (sort_order 1)
+        # rather than inserting a fifth.
+        cur.execute(
+            "select id from public.terms where school_id = %s order by sort_order asc limit 1",
+            (school_a,),
+        )
+        term_a = cur.fetchone()[0]
+        cur.execute(
+            "select id from public.terms where school_id = %s order by sort_order asc limit 1",
+            (school_b,),
+        )
+        term_b = cur.fetchone()[0]
+
+        # A second, far-future term for School A ONLY -- used purely by the
+        # cross-term-scoping test (10c) to prove an assignment scoped to
+        # term_a does not appear when filtering by a DIFFERENT term in the
+        # SAME school. Dated in 2099 specifically so it can never collide
+        # with whatever the trigger's own seeded 4-term range for the
+        # CURRENT year happens to be, without this fixture needing to know
+        # those dates.
+        cur.execute(
+            "insert into public.terms (school_id, name, starts_on, ends_on, sort_order) "
+            "values (%s, 'Seed Future Term', '2099-01-01', '2099-03-01', 99) returning id",
+            (school_a,),
+        )
+        term_a_2 = cur.fetchone()[0]
+
+        cur.execute(
+            "insert into public.assignments (school_id, class_id, term_id, title, points_possible, created_by) "
+            "values (%s, %s, %s, 'Seed Assessment A', 50, %s) returning id",
+            (school_a, class_a, term_a, staff_a_staff_id),
+        )
+        assignment_a = cur.fetchone()[0]
+        cur.execute(
+            "insert into public.assignments (school_id, class_id, term_id, title, points_possible, created_by) "
+            "values (%s, %s, %s, 'Seed Assessment B', 50, %s) returning id",
+            (school_b, class_b, term_b, staff_b_staff_id),
+        )
+        assignment_b = cur.fetchone()[0]
+
+        cur.execute(
+            "insert into public.submissions (school_id, assignment_id, student_id, term_id, score, grade_status, graded_by) "
+            "values (%s, %s, %s, %s, 42, 'final', %s) returning id",
+            (school_a, assignment_a, student_a1, term_a, staff_a_staff_id),
+        )
+        submission_a = cur.fetchone()[0]
+        cur.execute(
+            "insert into public.submissions (school_id, assignment_id, student_id, term_id, score, grade_status, graded_by) "
+            "values (%s, %s, %s, %s, 42, 'final', %s) returning id",
+            (school_b, assignment_b, student_b1, term_b, staff_b_staff_id),
+        )
+        submission_b = cur.fetchone()[0]
+
     return Seed(
         school_a=school_a,
         school_b=school_b,
@@ -571,6 +647,13 @@ def seed(conn) -> Seed:
         ai_content_b_draft=ai_content_b_draft,
         ai_content_a1_published=ai_content_a1_published,
         ai_content_a2_published=ai_content_a2_published,
+        term_a=term_a,
+        term_a_2=term_a_2,
+        term_b=term_b,
+        assignment_a=assignment_a,
+        assignment_b=assignment_b,
+        submission_a=submission_a,
+        submission_b=submission_b,
     )
 
 
@@ -754,6 +837,20 @@ def _cross_tenant_insert(table: str, seed: Seed):
     if table == "memberships":
         return ("insert into public.memberships (school_id, user_id, role, status) values (%s, %s, 'staff', 'active')",
                 (b, seed.owner_a_user))
+    if table == "terms":
+        # A far-future, non-overlapping range so the ONLY thing that could
+        # reject this insert is the cross-tenant check itself (school_id),
+        # never the terms_no_overlap_per_school exclusion constraint --
+        # isolating exactly the variable under test, same as every other
+        # payload in this function.
+        return ("insert into public.terms (school_id, name, starts_on, ends_on) "
+                "values (%s, 'Cross Tenant Term', '2098-01-01', '2098-03-01')", (b,))
+    if table == "assignments":
+        return ("insert into public.assignments (school_id, class_id, title) values (%s, %s, 'Cross Tenant Assessment')",
+                (b, seed.class_a))
+    if table == "submissions":
+        return ("insert into public.submissions (school_id, assignment_id, student_id) values (%s, %s, %s)",
+                (b, seed.assignment_a, seed.student_a1))
     raise AssertionError(f"no cross-tenant insert payload defined for {table}")
 
 
@@ -1291,3 +1388,177 @@ def test_no_delete_policy_denies_deleting_own_onboarding_state(conn, seed: Seed)
             "delete from public.onboarding_state where school_id = %s and user_id = %s",
             (seed.school_a, seed.staff_a_user), fetch=False,
         )
+
+
+# ---------------------------------------------------------------------------
+# 10. Gradebook (migration 20260727120000_gradebook.sql) -- terms,
+# assignments, submissions. The generic cross-school SELECT/INSERT/UPDATE
+# loops above (scenarios 3/4) already cover these three tables via
+# SCHOOL_SCOPED_TABLES/UPDATABLE_TABLES. What's added here is what those
+# generic loops CAN'T prove: composite-FK link defenses specific to
+# assignments/submissions, cross-TERM query-scoping correctness (term is not
+# a security boundary, so this is a correctness proof, not an isolation
+# one), the terms_no_overlap_per_school exclusion constraint, and guardians
+# being flatly denied all three tables (no guardian read policy exists yet
+# on any of them).
+# ---------------------------------------------------------------------------
+
+
+def test_cannot_link_school_a_assignment_to_school_b_class(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.assignments (school_id, class_id, title) values (%s, %s, 'Bad Link')",
+            (seed.school_a, seed.class_b),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_assignment_to_school_b_term(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.assignments (school_id, class_id, term_id, title) values (%s, %s, %s, 'Bad Link')",
+            (seed.school_a, seed.class_a, seed.term_b),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_submission_to_school_b_student(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.submissions (school_id, assignment_id, student_id) values (%s, %s, %s)",
+            (seed.school_a, seed.assignment_a, seed.student_b1),
+            fetch=False,
+        )
+
+
+def test_cannot_link_school_a_submission_to_school_b_assignment(conn, seed: Seed):
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.submissions (school_id, assignment_id, student_id) values (%s, %s, %s)",
+            (seed.school_a, seed.assignment_b, seed.student_a1),
+            fetch=False,
+        )
+
+
+def test_assignment_scoped_to_one_term_does_not_appear_when_filtering_a_different_term(conn, seed: Seed):
+    """Query-scoping correctness (Decision B's rationale), not a security
+    isolation proof -- term is a durable fact on the row, not a security
+    boundary, so this proves the SAME school's own data resolves correctly
+    per-term, the way every gradebook screen (which always filters by a
+    single selected term) depends on."""
+    same_term_rows = act(
+        conn, seed.staff_a_user,
+        "select id from public.assignments where school_id = %s and term_id = %s",
+        (seed.school_a, seed.term_a),
+    )
+    assert (seed.assignment_a,) in same_term_rows
+
+    other_term_rows = act(
+        conn, seed.staff_a_user,
+        "select id from public.assignments where school_id = %s and term_id = %s",
+        (seed.school_a, seed.term_a_2),
+    )
+    assert (seed.assignment_a,) not in other_term_rows
+
+
+def test_terms_exclusion_constraint_rejects_overlap_in_same_school(conn, seed: Seed):
+    """terms_no_overlap_per_school (GiST exclusion constraint) -- an
+    overlapping range in the SAME school must be rejected at the DB layer,
+    not just caught by application validation."""
+    with pytest.raises(psycopg.Error):
+        act(
+            conn, seed.owner_a_user,
+            "insert into public.terms (school_id, name, starts_on, ends_on) "
+            "values (%s, 'Overlap Attempt', '2099-01-15', '2099-02-15')",
+            (seed.school_a,),
+            fetch=False,
+        )
+
+
+def test_terms_exclusion_constraint_allows_non_overlapping_range_in_same_school(conn, seed: Seed):
+    """Positive control for the exclusion constraint itself -- without this,
+    a suite that is merely too STRICT (the constraint rejecting everything)
+    would pass the test above for the wrong reason."""
+    rows = act(
+        conn, seed.owner_a_user,
+        "insert into public.terms (school_id, name, starts_on, ends_on) "
+        "values (%s, 'Non-overlapping', '2099-04-01', '2099-04-15') returning id",
+        (seed.school_a,),
+    )
+    assert len(rows) == 1
+
+
+def test_terms_exclusion_constraint_is_scoped_per_school(conn, seed: Seed):
+    """The SAME date range that would collide in School A must be perfectly
+    fine in School B -- the constraint's `school_id with =` term, not just
+    the date overlap, is what's under test here."""
+    rows = act(
+        conn, seed.owner_b_user,
+        "insert into public.terms (school_id, name, starts_on, ends_on) "
+        "values (%s, 'Same Dates, Different School', '2099-01-15', '2099-02-15') returning id",
+        (seed.school_b,),
+    )
+    assert len(rows) == 1
+
+
+def test_soft_deleted_term_does_not_block_reusing_its_dates(conn, seed: Seed):
+    """`where (deleted_at is null)` on the exclusion constraint -- a
+    soft-deleted term's dates must be free to reuse, matching this schema's
+    soft-deletes-everywhere convention."""
+    inserted = act(
+        conn, seed.owner_a_user,
+        "insert into public.terms (school_id, name, starts_on, ends_on) "
+        "values (%s, 'To Be Soft-Deleted', '2099-06-01', '2099-06-30') returning id",
+        (seed.school_a,),
+    )
+    term_id = inserted[0][0]
+    act(
+        conn, seed.owner_a_user,
+        "update public.terms set deleted_at = now() where id = %s",
+        (term_id,), fetch=False,
+    )
+    # The exact same date range, as a NEW term -- must succeed now that the
+    # original is soft-deleted.
+    rows = act(
+        conn, seed.owner_a_user,
+        "insert into public.terms (school_id, name, starts_on, ends_on) "
+        "values (%s, 'Reusing The Same Dates', '2099-06-01', '2099-06-30') returning id",
+        (seed.school_a,),
+    )
+    assert len(rows) == 1
+
+
+def test_staff_can_create_an_assessment_and_save_a_mark_in_their_own_school(conn, seed: Seed):
+    """Positive control (design spec's happy path) -- a real 'staff' role
+    member (not the owner used for the cross-tenant/exclusion probes above)
+    can create an assignment and a submission scoped to their own school."""
+    assignment_rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.assignments (school_id, class_id, term_id, title, points_possible, created_by) "
+        "values (%s, %s, %s, 'Positive Control Assessment', 100, %s) returning id",
+        (seed.school_a, seed.class_a, seed.term_a, seed.staff_a_staff_id),
+    )
+    assignment_id = assignment_rows[0][0]
+
+    submission_rows = act(
+        conn, seed.staff_a_user,
+        "insert into public.submissions (school_id, assignment_id, student_id, term_id, score, grade_status, graded_by) "
+        "values (%s, %s, %s, %s, 88, 'final', %s) returning id",
+        (seed.school_a, assignment_id, seed.student_a1, seed.term_a, seed.staff_a_staff_id),
+    )
+    assert len(submission_rows) == 1
+
+
+@pytest.mark.parametrize("table", ["terms", "assignments", "submissions"])
+def test_guardian_cannot_read_gradebook_tables_at_all(conn, seed: Seed, table: str):
+    """No guardian read policy exists on any of the three gradebook tables
+    (flagged, not an oversight -- the parent portal that would need one
+    doesn't exist yet). A guardian must see ZERO rows even from their OWN
+    school's data, unlike students/classes/enrolments where a guardian has a
+    real (narrower) read policy."""
+    rows = act(conn, seed.guardian_a1_user, sql.SQL("select id from public.{} where school_id = %s").format(sql.Identifier(table)), (seed.school_a,))
+    assert rows == [], f"Guardian could read school-A rows from {table} -- no guardian policy should exist on this table"
