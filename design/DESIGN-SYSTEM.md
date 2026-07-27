@@ -199,8 +199,9 @@ this moved from "flagged" to resolved — the same discipline §12 uses for the 
 
 Colour assignment for the draft → approved → published → rejected lifecycle, used
 consistently everywhere AI-generated content appears. Specified in full in
-[§7.2](#72-the-state-machines-visual-language). Not built yet — documented here as the
-canonical mapping the moment it is:
+[§7.2](#72-the-state-machines-visual-language). **Status: BUILT** — this header used to say
+"not built yet," which was already stale by the time the v1.1 audit ran (§7.2 caught the
+correction there; this table's own header just hadn't been updated to match until now):
 
 | State | Colour token | Pattern |
 |---|---|---|
@@ -208,6 +209,13 @@ canonical mapping the moment it is:
 | `approved` | `--success` (`#166534`) | solid |
 | `published` | `--primary` (`#1d4ed8`) | solid |
 | `rejected` | `--danger` (`#b91c1c`) | solid |
+
+**v1.2:** the same `--border-strong` token is what `--tier-signal` (§2.6) resolves to — the
+propose-and-confirm grammar's lowest-trust tier and this table's `draft` state were already
+sharing one hue before either side knew about the other. Stage 9 made that sharing
+*visible*: the `draft` status `<Badge>` (§6.5) now carries the dashed pattern directly on the
+readable pill, the same treatment `<TierBadge>`'s `value-signal` tier already used, instead
+of the dashed cue living only on the decorative accent strip beside it (§6.4).
 
 ### 2.4 Elevation & overlay — Status: BUILT → `web/app/globals.css`
 
@@ -530,6 +538,11 @@ strip instead:
 
 Full spec for when/why in [§7.2](#72-the-state-machines-visual-language).
 
+**v1.2:** this accent strip is `aria-hidden` — decorative reinforcement, not the primary
+signal. The `draft` status `<Badge>` next to it now carries the same dashed pattern
+directly (§2.3, §6.5), so "tentative" is never carried *only* by the element a screen
+reader skips.
+
 ### 6.5 Shared component library (v1.1) — Status: BUILT → `web/components/ui/`
 
 Didn't exist before this revision — buttons/cards were class-string constants
@@ -622,6 +635,12 @@ code, not this prose — the prose here can drift, the code can't.
 `stateAccentClass()` + `.state-accent-*` (`globals.css`), applied to the draft card's
 absolutely-positioned left strip. Colour alone is never sufficient (§10) — pattern (dashed vs
 solid) carries the same information for anyone who can't distinguish the colours.
+
+**v1.2:** `statusBadgeVariant("draft")` returns the new `"draft"` `<Badge>` variant
+(§6.5) — dashed border, no fill, same `border-strong` token — instead of the old plain
+`"neutral"` fill. This is the propose-and-confirm grammar's own dashed-outline convention
+(§2.6/§6.6, `<TierBadge>`'s `value-signal` tier) applied to the report page, so a batch of
+mapped CSV columns and a batch of report drafts say "not fully trusted yet" the same way.
 
 **Approval attribution as a first-class element.** Built as `<ApprovalMark>` (a filled
 `--success` circle-check) + `text-sm text-foreground` "Approved by {name} on {date}",
@@ -1000,6 +1019,45 @@ section exists to preserve.
 Replaces the frozen "v1.0, written 2026-07-21" framing — this doc is living, not a one-time
 artifact. Going forward: when a `SPEC` pattern ships, flip its tag to `BUILT → <path>` in the
 same PR, same discipline as this entry.
+
+**2026-07-27 — v1.2.** The full creative-reimagining build (Stages 2-9 — Stage 1 was
+landing-only, outside this doc's `landing/` boundary per §1). Several sections below were
+already informally tagged "New in v1.2" as each stage shipped; this entry is the formal
+record tying them together:
+- Auth/first-run visual tier (§2.5) and the propose-and-confirm tier tokens (§2.6) — new
+  `--auth-navy`/`--auth-radial`/`--tier-*` tokens, plus the `<Logo>` primitive
+  (`web/components/ui/logo.tsx`, §2.2.2) with a `tone="mono"` variant that resolved the
+  "blue mark on navy reads muddy" flag from v1.1.
+- Auth screens, Direction B "Deep Field" 50/50 split (login/signup), plus the anon-safe
+  `resolve_invite_preview()` RPC and its `check_rls_coverage()` allowlist entry.
+- The remaining app-shell text wordmarks swapped to the real `<Logo>` mark, completing
+  §2.2.2's resolution.
+- `onboarding_state` — a new table, RLS scoped by both tenant AND per-user (stricter than
+  most tables here), replacing the old count-derived onboarding checklist with a real state
+  machine (`resolveOnboardingCard()`).
+- The fresh conversational onboarding wizard (class → teacher → students → report → done),
+  reusing every existing write action unchanged — critically `generateReport`, so the
+  teacher-in-the-loop guarantee is inherited, not re-derived.
+- The propose-and-confirm shared grammar (§6.6, BUILT): `<TierBadge>` + `<ProposalSuggestion>`
+  + `<ConfidenceFlagRow>` + `<BlockingNotice>`, retrofitting the import map/review screens to
+  surface data (`MappingProposal.tier`, `blocksCommit`) that already existed but was
+  invisible. Guardian `ambiguous_student` pick-one disambiguation deliberately deferred —
+  needs new backend plumbing, not a retrofit.
+- The import-fork onboarding continuation: a school that imports its records instead of
+  starting fresh now reaches the same `class → teacher → students → report → done` steps
+  and a real `completed_at`, closing a dead end where the "Get your school set up" card
+  never went away for that path — no migration, reusing the existing step vocabulary.
+- §2.3's provenance-accent table corrected from "not built yet" to `BUILT`, and the report
+  page's `draft` status `<Badge>` (§6.5) now carries the dashed-outline pattern directly on
+  the readable pill — the same convention `<TierBadge>`'s `value-signal` tier uses — instead
+  of the dashed cue living only on the decorative accent strip (§6.4/§7.2). Purely additive:
+  `report/actions.ts`, the `expected_body` stale-write guard, and the
+  `ai_content_enforce_state_machine` DB trigger were not touched.
+- Known issue, flagged not fixed: the import review page's live-recomputed "possible
+  duplicate" flag can self-match an already-committed row against its own `students` table
+  record (`fetchDuplicateCandidates` doesn't exclude the row being checked) — cosmetic only,
+  inflates the "What we found" category counts for a committed batch, does not affect what
+  gets committed or any persisted status.
 
 **2026-07-27 — v1.1.** Full mobile/AI-native/component-states audit (three parallel
 code-level agents + a `product-designer` pass), Claude Design mockups produced for every

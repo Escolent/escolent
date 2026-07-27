@@ -61,7 +61,12 @@ interface AiGenerationRow {
 function statusBadgeVariant(status: AiContentRow["status"]): BadgeVariant {
   switch (status) {
     case "draft":
-      return "neutral";
+      // design/DESIGN-SYSTEM.md §2.3/§6.6 — matches the accent bar's own
+      // dashed pattern on the readable badge itself, not just the
+      // decorative strip (Stage 9 alignment with TierBadge's value-signal
+      // tier, which puts its lowest-trust dashed cue on the badge, not
+      // beside it).
+      return "draft";
     case "approved":
       return "success";
     case "published":
