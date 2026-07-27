@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
 import { resolveCurrentStaffId } from "@/lib/gradebook/current-staff";
-import { deriveGradeStatus, resolveMarkForStorage } from "@/lib/gradebook/marks";
+import { planMarkSave, type ExistingSubmission } from "@/lib/gradebook/marks";
 import type { SaveMarksState } from "./state";
 
 // UPDATE title/points/date/term on an existing assignment ("Edit assessment"
@@ -134,12 +134,12 @@ export async function saveMarks(_prevState: SaveMarksState, formData: FormData):
 
   const { data: assignment, error: assignmentError } = await supabase
     .from("assignments")
-    .select("id, points_possible, source_system")
+    .select("id, points_possible, source_system, term_id")
     .eq("id", assignmentId)
     .eq("school_id", membership.schoolId)
     .eq("class_id", classId)
     .is("deleted_at", null)
-    .maybeSingle<{ id: string; points_possible: number | null; source_system: string | null }>();
+    .maybeSingle<{ id: string; points_possible: number | null; source_system: string | null; term_id: string | null }>();
 
   if (assignmentError || !assignment) {
     return { status: "error", message: "This assessment wasn't found (or isn't in your school).", fieldErrors: {} };
@@ -167,69 +167,51 @@ export async function saveMarks(_prevState: SaveMarksState, formData: FormData):
     return { status: "error", message: "No students in this class yet.", fieldErrors: {} };
   }
 
+  // `updated_at` is read alongside `id` so the update below can be made
+  // conditional on nothing else having changed this row since — the
+  // optimistic-concurrency guard (see `planMarkSave` in lib/gradebook/marks.ts
+  // and the per-row update loop below). Without this, two teachers saving
+  // the same assessment (or one teacher in two tabs) would have the second
+  // save silently overwrite the first with no error.
   const { data: existing } = await supabase
     .from("submissions")
-    .select("id, student_id")
+    .select("id, student_id, updated_at")
     .eq("school_id", membership.schoolId)
     .eq("assignment_id", assignmentId)
     .in("student_id", studentIds)
     .is("deleted_at", null)
-    .returns<{ id: string; student_id: string }[]>();
+    .returns<{ id: string; student_id: string; updated_at: string }[]>();
 
-  const existingIdByStudent = new Map((existing ?? []).map((row) => [row.student_id, row.id]));
+  const existingByStudent = new Map<string, ExistingSubmission>(
+    (existing ?? []).map((row) => [row.student_id, { id: row.id, updatedAt: row.updated_at }]),
+  );
   const gradedBy = await resolveCurrentStaffId(supabase, membership.schoolId, membership.userId);
   const now = new Date().toISOString();
 
-  const fieldErrors: Record<string, string> = {};
-  const toInsert: Record<string, unknown>[] = [];
-  const toUpdate: Record<string, unknown>[] = [];
+  const rawMarksByStudent = new Map(studentIds.map((studentId) => [studentId, String(formData.get(`mark_${studentId}`) ?? "")]));
 
-  for (const studentId of studentIds) {
-    const raw = String(formData.get(`mark_${studentId}`) ?? "");
-    const result = resolveMarkForStorage(raw, assignment.points_possible);
-    if (!result.ok) {
-      fieldErrors[studentId] = result.error;
-      continue;
-    }
+  const { fieldErrors, toInsert, toUpdate } = planMarkSave({
+    studentIds,
+    rawMarksByStudent,
+    pointsPossible: assignment.points_possible,
+    existingByStudent,
+    schoolId: membership.schoolId,
+    assignmentId,
+    termId: assignment.term_id,
+    gradedBy,
+    now,
+  });
 
-    const existingId = existingIdByStudent.get(studentId);
-    const gradeStatus = deriveGradeStatus(result.value);
-    const hasMark = gradeStatus === "final";
-
-    // A brand-new blank entry needs no row at all (there is nothing to
-    // record yet); but a student who ALREADY had a mark and was cleared
-    // back to blank still gets written, so the clear itself is saved —
-    // otherwise the existing row would go stale with its old value.
-    if (!hasMark && existingId === undefined) continue;
-
-    const row = {
-      school_id: membership.schoolId,
-      assignment_id: assignmentId,
-      student_id: studentId,
-      score: result.value.score,
-      grade_label: result.value.gradeLabel,
-      grade_status: gradeStatus,
-      graded_by: hasMark ? gradedBy : null,
-      graded_at: hasMark ? now : null,
-    };
-
-    if (existingId !== undefined) {
-      toUpdate.push({ id: existingId, ...row });
-    } else {
-      toInsert.push(row);
-    }
-  }
-
-  // Two separate calls, not one combined upsert — PostgREST's bulk
-  // insert/upsert requires every row in a single call to share the same set
-  // of columns, and `toInsert` rows deliberately omit `id` (letting the
-  // column default generate one) while `toUpdate` rows carry the existing
-  // primary key. Splitting avoids that "same columns" trap; it is NOT fully
-  // atomic across the two calls (a failure between them could leave some
-  // marks saved and others not) — an accepted trade-off for v1, consistent
-  // with the design's own "partial saves are allowed and safe" principle,
-  // not a silent gap. A future pass could wrap both in one Postgres
-  // function (RPC) for true atomicity.
+  // Insert and update are two separate code paths, not one combined upsert —
+  // PostgREST's bulk insert/upsert requires every row in a single call to
+  // share the same set of columns, and `toInsert` rows deliberately omit
+  // `id` (letting the column default generate one) while `toUpdate` rows
+  // target an existing primary key. Splitting avoids that "same columns"
+  // trap; it is NOT fully atomic across insert vs. update (a failure
+  // between them could leave some marks saved and others not) — an accepted
+  // trade-off for v1, consistent with the design's own "partial saves are
+  // allowed and safe" principle, not a silent gap. A future pass could wrap
+  // both in one Postgres function (RPC) for true atomicity.
   if (toInsert.length > 0) {
     const { error } = await supabase.from("submissions").insert(toInsert);
     if (error) {
@@ -240,14 +222,39 @@ export async function saveMarks(_prevState: SaveMarksState, formData: FormData):
       };
     }
   }
-  if (toUpdate.length > 0) {
-    const { error } = await supabase.from("submissions").upsert(toUpdate, { onConflict: "id" });
+
+  // Updates go one row at a time, NOT a bulk upsert — a bulk upsert can only
+  // express "write this row", never "write this row ONLY IF it still has
+  // the `updated_at` I read it with". That per-row `WHERE id = ... AND
+  // updated_at = ...` is the actual concurrency guard: if someone else
+  // changed this submission in between our read and our write, this UPDATE
+  // matches zero rows, PostgREST returns an empty array (not an error), and
+  // we surface that back to the teacher as a field-level conflict rather
+  // than silently applying a write over a change we never saw. `updated_at`
+  // is set to `now` explicitly here — this schema has no auto-bump trigger
+  // for `updated_at` on any table (see 20260721090000_create_ai_batch_runs.sql),
+  // so the caller must always set it, and doing so here is also what makes
+  // the NEXT save's conflict check meaningful.
+  for (const item of toUpdate) {
+    const { data: updated, error } = await supabase
+      .from("submissions")
+      .update({ ...item.changes, updated_at: now })
+      .eq("id", item.id)
+      .eq("school_id", membership.schoolId)
+      .eq("updated_at", item.expectedUpdatedAt)
+      .select("id")
+      .returns<{ id: string }[]>();
+
     if (error) {
       return {
         status: "error",
         message: "We couldn't save those marks — nothing was lost, your marks are still on screen. Try again.",
         fieldErrors,
       };
+    }
+
+    if (!updated || updated.length === 0) {
+      fieldErrors[item.studentId] = "Someone else changed this mark — reload to see the current value.";
     }
   }
 

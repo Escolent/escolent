@@ -3,9 +3,11 @@ import {
   classAverage,
   countEntry,
   deriveGradeStatus,
+  planMarkSave,
   resolveMarkForStorage,
   validateMark,
   weightedTermSummary,
+  type ExistingSubmission,
 } from "./marks";
 
 describe("validateMark — blank vs zero", () => {
@@ -208,5 +210,166 @@ describe("weightedTermSummary", () => {
       { weight: 0, average: 100 },
     ]);
     expect(result).toBe(50);
+  });
+});
+
+describe("planMarkSave", () => {
+  const baseParams = {
+    schoolId: "school-1",
+    assignmentId: "assignment-1",
+    termId: "term-1",
+    gradedBy: "staff-1",
+    now: "2026-07-27T12:00:00.000Z",
+  };
+
+  it("skips a brand-new blank entry entirely (nothing to record yet)", () => {
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", ""]]),
+      pointsPossible: 50,
+      existingByStudent: new Map(),
+    });
+
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toUpdate).toEqual([]);
+    expect(plan.fieldErrors).toEqual({});
+  });
+
+  it("plans an INSERT for a new mark, stamping the assessment's own term_id", () => {
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", "42"]]),
+      pointsPossible: 50,
+      existingByStudent: new Map(),
+    });
+
+    expect(plan.toUpdate).toEqual([]);
+    expect(plan.toInsert).toEqual([
+      {
+        school_id: "school-1",
+        assignment_id: "assignment-1",
+        student_id: "student-1",
+        term_id: "term-1",
+        score: 42,
+        grade_label: null,
+        grade_status: "final",
+        graded_by: "staff-1",
+        graded_at: "2026-07-27T12:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("plans an INSERT with term_id null when the assessment has no term", () => {
+    const plan = planMarkSave({
+      ...baseParams,
+      termId: null,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", "42"]]),
+      pointsPossible: 50,
+      existingByStudent: new Map(),
+    });
+
+    expect(plan.toInsert[0]?.term_id).toBeNull();
+  });
+
+  it("plans an UPDATE for an existing submission, carrying its updated_at as the concurrency token", () => {
+    const existingByStudent = new Map<string, ExistingSubmission>([
+      ["student-1", { id: "submission-1", updatedAt: "2026-07-20T09:00:00.000Z" }],
+    ]);
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", "42"]]),
+      pointsPossible: 50,
+      existingByStudent,
+    });
+
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toUpdate).toEqual([
+      {
+        id: "submission-1",
+        studentId: "student-1",
+        expectedUpdatedAt: "2026-07-20T09:00:00.000Z",
+        changes: {
+          term_id: "term-1",
+          score: 42,
+          grade_label: null,
+          grade_status: "final",
+          graded_by: "staff-1",
+          graded_at: "2026-07-27T12:00:00.000Z",
+        },
+      },
+    ]);
+  });
+
+  it("still plans an UPDATE when an already-marked student is cleared back to blank", () => {
+    // The row must go stale, not disappear — otherwise it keeps showing the
+    // OLD score everywhere else that reads submissions.
+    const existingByStudent = new Map<string, ExistingSubmission>([
+      ["student-1", { id: "submission-1", updatedAt: "2026-07-20T09:00:00.000Z" }],
+    ]);
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", ""]]),
+      pointsPossible: 50,
+      existingByStudent,
+    });
+
+    expect(plan.toUpdate).toEqual([
+      {
+        id: "submission-1",
+        studentId: "student-1",
+        expectedUpdatedAt: "2026-07-20T09:00:00.000Z",
+        changes: {
+          term_id: "term-1",
+          score: null,
+          grade_label: null,
+          grade_status: "ungraded",
+          graded_by: null,
+          graded_at: null,
+        },
+      },
+    ]);
+  });
+
+  it("records a per-student validation error instead of planning any write", () => {
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1"],
+      rawMarksByStudent: new Map([["student-1", "999"]]),
+      pointsPossible: 50,
+      existingByStudent: new Map(),
+    });
+
+    expect(plan.fieldErrors).toEqual({ "student-1": "That's above the maximum of 50." });
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toUpdate).toEqual([]);
+  });
+
+  it("handles a mixed class: one insert, one update, one clear, one validation error, one skipped blank", () => {
+    const existingByStudent = new Map<string, ExistingSubmission>([
+      ["student-2", { id: "submission-2", updatedAt: "2026-07-20T09:00:00.000Z" }],
+      ["student-3", { id: "submission-3", updatedAt: "2026-07-20T09:00:00.000Z" }],
+    ]);
+    const plan = planMarkSave({
+      ...baseParams,
+      studentIds: ["student-1", "student-2", "student-3", "student-4", "student-5"],
+      rawMarksByStudent: new Map([
+        ["student-1", "80"], // new insert
+        ["student-2", "90"], // update, still marked
+        ["student-3", ""], // update, cleared back to blank
+        ["student-4", "abc"], // validation error
+        ["student-5", ""], // brand-new blank, skipped
+      ]),
+      pointsPossible: 100,
+      existingByStudent,
+    });
+
+    expect(plan.toInsert.map((r) => r.student_id)).toEqual(["student-1"]);
+    expect(plan.toUpdate.map((r) => r.studentId)).toEqual(["student-2", "student-3"]);
+    expect(plan.fieldErrors).toEqual({ "student-4": "Enter a number, or leave it blank." });
   });
 });

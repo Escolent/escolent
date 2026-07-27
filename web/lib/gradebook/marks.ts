@@ -127,6 +127,150 @@ export function classAverage(scores: (number | null)[]): number | null {
   return Math.round((sum / present.length) * 10) / 10;
 }
 
+// ---------------------------------------------------------------------------
+// planMarkSave — the per-student insert/update decision, pulled out of the
+// `saveMarks` Server Action so it is unit-testable without a live Supabase
+// client (same discipline as everything else in this file). This is the
+// exact logic that used to live inline in the action's for-loop; it moved
+// out here for two concrete reasons, not refactoring for its own sake:
+//
+//   1. Fix for `submissions.term_id` always being null: this is now the one
+//      place that stamps `term_id` onto every row it plans, from the
+//      assignment's own term — so a caller can't build a row and forget it.
+//   2. Fix for the silent-overwrite bug: each planned UPDATE now carries the
+//      `updated_at` value that was read alongside its row (`expectedUpdatedAt`),
+//      so the action can make the write conditional on nothing else having
+//      changed that row since — see `saveMarks`'s per-row conditional
+//      `.eq("updated_at", expectedUpdatedAt)` update.
+// ---------------------------------------------------------------------------
+
+/** One `submissions` row this class already has, as read just before
+ * planning — `updatedAt` is the optimistic-concurrency token: the action
+ * only applies an update if the row's `updated_at` still matches this value
+ * at write time, so a second save that raced past this read cannot silently
+ * clobber whatever the first save wrote. */
+export interface ExistingSubmission {
+  id: string;
+  updatedAt: string;
+}
+
+export interface SubmissionInsertRow {
+  school_id: string;
+  assignment_id: string;
+  student_id: string;
+  term_id: string | null;
+  score: number | null;
+  grade_label: string | null;
+  grade_status: "ungraded" | "final";
+  graded_by: string | null;
+  graded_at: string | null;
+}
+
+/** The fields an UPDATE actually changes — deliberately excludes
+ * `school_id`/`assignment_id`/`student_id` (identity, never rewritten) and
+ * `id` (the row to target, carried alongside as its own field below, not
+ * inside `changes`, since it's a WHERE condition, not a SET column). */
+export interface SubmissionUpdateChanges {
+  term_id: string | null;
+  score: number | null;
+  grade_label: string | null;
+  grade_status: "ungraded" | "final";
+  graded_by: string | null;
+  graded_at: string | null;
+}
+
+export interface SubmissionUpdatePlan {
+  id: string;
+  studentId: string;
+  /** The `updated_at` this update's `WHERE` clause must still match — the
+   * concurrency guard. */
+  expectedUpdatedAt: string;
+  changes: SubmissionUpdateChanges;
+}
+
+export interface MarkSavePlan {
+  /** Per-student validation errors (e.g. "above the maximum"). Keyed by
+   * student id, same shape `saveMarks` already returns to the form — the
+   * action adds a SECOND kind of entry to this same map after the DB calls
+   * (a stale-write conflict), reusing this one field rather than inventing
+   * a parallel error channel, per this codebase's existing per-student
+   * error grammar (see `mark-entry-form.tsx`). */
+  fieldErrors: Record<string, string>;
+  toInsert: SubmissionInsertRow[];
+  toUpdate: SubmissionUpdatePlan[];
+}
+
+/**
+ * Builds the exact set of inserts/updates `saveMarks` should issue for one
+ * assessment's mark-entry save, and the validation errors for anything that
+ * didn't parse. Pure — no Supabase, no `Date.now()` internally (both `now`
+ * and the raw marks are passed in) — so a test can assert the plan directly
+ * without mocking a database round trip.
+ */
+export function planMarkSave(params: {
+  studentIds: string[];
+  /** Each student's raw typed value, already pulled out of the form. */
+  rawMarksByStudent: Map<string, string>;
+  pointsPossible: number | null;
+  existingByStudent: Map<string, ExistingSubmission>;
+  schoolId: string;
+  assignmentId: string;
+  /** The assessment's OWN term — stamped onto every planned row so
+   * `submissions.term_id` is never left null (Fix for the report-reader
+   * landmine). */
+  termId: string | null;
+  gradedBy: string | null;
+  now: string;
+}): MarkSavePlan {
+  const { studentIds, rawMarksByStudent, pointsPossible, existingByStudent, schoolId, assignmentId, termId, gradedBy, now } =
+    params;
+
+  const fieldErrors: Record<string, string> = {};
+  const toInsert: SubmissionInsertRow[] = [];
+  const toUpdate: SubmissionUpdatePlan[] = [];
+
+  for (const studentId of studentIds) {
+    const raw = rawMarksByStudent.get(studentId) ?? "";
+    const result = resolveMarkForStorage(raw, pointsPossible);
+    if (!result.ok) {
+      fieldErrors[studentId] = result.error;
+      continue;
+    }
+
+    const existing = existingByStudent.get(studentId);
+    const gradeStatus = deriveGradeStatus(result.value);
+    const hasMark = gradeStatus === "final";
+
+    // A brand-new blank entry needs no row at all (there is nothing to
+    // record yet); but a student who ALREADY had a mark and was cleared
+    // back to blank still gets written, so the clear itself is saved —
+    // otherwise the existing row would go stale with its old value.
+    if (!hasMark && existing === undefined) continue;
+
+    const changes: SubmissionUpdateChanges = {
+      term_id: termId,
+      score: result.value.score,
+      grade_label: result.value.gradeLabel,
+      grade_status: gradeStatus,
+      graded_by: hasMark ? gradedBy : null,
+      graded_at: hasMark ? now : null,
+    };
+
+    if (existing !== undefined) {
+      toUpdate.push({ id: existing.id, studentId, expectedUpdatedAt: existing.updatedAt, changes });
+    } else {
+      toInsert.push({
+        school_id: schoolId,
+        assignment_id: assignmentId,
+        student_id: studentId,
+        ...changes,
+      });
+    }
+  }
+
+  return { fieldErrors, toInsert, toUpdate };
+}
+
 export interface CategorySummary {
   /** Relative weight (e.g. 0.4 for "40%") — any positive number works, since
    * weights are renormalized across only the categories that have marks
