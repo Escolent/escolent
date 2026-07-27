@@ -6,7 +6,7 @@
   "total": 21,
   "passed": 20,
   "passRate": 0.9523809523809523,
-  "threshold": 0.8,
+  "threshold": 0.85,
   "overallPass": true,
   "examples": [
     {

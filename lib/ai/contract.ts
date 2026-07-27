@@ -43,8 +43,11 @@ export interface AiRunResult {
   usage: {
     inputTokens: number;
     outputTokens: number;
-    cacheReadTokens: number;
-    cacheCreationTokens: number;
+    /** Generic collapsed sum — see provider.ts's Usage type for why the
+     * Anthropic-specific read/creation split isn't exposed at this public boundary.
+     * Not persisted anywhere today (ai_generations has no cache-token columns at
+     * all), so this is a pure in-memory shape change, not a behavior change. */
+    cachedTokens?: number;
     costUsd: number;
     latencyMs: number;
   };

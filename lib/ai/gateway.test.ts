@@ -67,11 +67,23 @@ function createFakeSupabase(scripts: Record<string, ScriptedResponse<unknown>[]>
 function createStubProvider(overrides: Partial<CompleteResult> = {}) {
   const calls: CompleteParams[] = [];
   const provider: Provider = {
+    id: 'stub',
+    // Mirrors provider-anthropic.ts's real alias table closely enough for these
+    // tests — PROMPT_ROW.model_default is 'claude-haiku', which must resolve the
+    // same way it does in production so ctx.model-omitted tests stay meaningful.
+    resolveModel(value) {
+      if (value === null || value === undefined || value === 'claude-haiku') return 'claude-haiku-4-5';
+      return value;
+    },
     async complete(p: CompleteParams): Promise<CompleteResult> {
       calls.push(p);
       return {
         output: 'Great progress this term.',
-        usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
+        usage: { inputTokens: 100, outputTokens: 50, cachedTokens: 0 },
+        // A simple, deterministic stand-in — these tests assert genRow.cost_usd is
+        // self-consistent with result.usage.costUsd (both come from this same call),
+        // never an absolute Anthropic-pricing value, so the exact formula doesn't matter.
+        costUsd: 100 * 0.000001 + 50 * 0.000005,
         stopReason: 'end_turn',
         ...overrides,
       };

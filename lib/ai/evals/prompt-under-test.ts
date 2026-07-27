@@ -36,7 +36,7 @@
 // strength/gap-contrast, temporal-arc) so the model learns the pattern rather than a
 // template to copy. See lib/ai/evals/results/README.md for the full run history this
 // was measured against.
-import type { ApiModel } from '../model.js';
+import type { ApiModel } from '../provider-anthropic.js';
 
 export const PROMPT_UNDER_TEST = {
   key: 'report_card.comment' as const,

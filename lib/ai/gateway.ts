@@ -2,7 +2,6 @@
 // (the service_role factory — batch-only) or '@anthropic-ai/sdk' directly.
 import { randomUUID } from 'node:crypto';
 import { AiAuthzError, AiGatewayError } from './errors.js';
-import { cost, resolveModel } from './model.js';
 import type { Provider } from './provider.js';
 import { render } from './render.js';
 import { insertContent, insertGeneration, resolvePrompt } from './store.js';
@@ -66,8 +65,9 @@ export async function run(
   // STEP 2 — resolve the prompt (plan C3 step 2, corrected — see store.ts).
   const prompt = await resolvePrompt(sb, task, ctx.schoolId);
 
-  // STEP 3 — resolve the model (fail-closed; plan C3 step 3).
-  const model = resolveModel(ctx.model ?? prompt.model_default);
+  // STEP 3 — resolve the model (fail-closed; plan C3 step 3). Now the PROVIDER's own
+  // resolveModel — gateway.ts no longer imports a shared, Anthropic-only one.
+  const model = provider.resolveModel(ctx.model ?? prompt.model_default);
 
   // STEP 4 — render the template + build the deterministic system footer.
   const params = prompt.params ?? {};
@@ -86,23 +86,15 @@ export async function run(
   const refusedOrEmpty = completion.stopReason === 'refusal' || completion.output.trim() === '';
 
   // ---------------------------------------------------------------------------------
-  // STEP 7 — compute cost, write ai_generations. "Log before draft" / "log before
-  // throw" (plan C6): this insert happens before any ai_content write, and before any
-  // throw for a refusal/empty result. requestId is generated ONCE here, before
+  // STEP 7 — write ai_generations. "Log before draft" / "log before throw" (plan
+  // C6): this insert happens before any ai_content write, and before any throw for a
+  // refusal/empty result. requestId is generated ONCE here, before
   // insertGeneration's retry loop, and reused across every attempt within it.
+  // Cost is provider.complete()'s own costUsd — computed with full precision at the
+  // moment the provider still had raw usage detail, never recomputed here (see
+  // provider.ts's CompleteResult.costUsd doc comment).
   // ---------------------------------------------------------------------------------
-  const costUsd = Number(
-    cost(
-      {
-        uncachedInputTokens: completion.usage.inputTokens,
-        cacheReadTokens: completion.usage.cacheReadTokens,
-        cacheCreationTokens: completion.usage.cacheCreationTokens,
-        outputTokens: completion.usage.outputTokens,
-      },
-      model,
-      false,
-    ).toFixed(6),
-  );
+  const costUsd = Number(completion.costUsd.toFixed(6));
 
   const requestId = randomUUID();
   const generationId = await insertGeneration(sb, {
@@ -159,8 +151,7 @@ export async function run(
     usage: {
       inputTokens: completion.usage.inputTokens,
       outputTokens: completion.usage.outputTokens,
-      cacheReadTokens: completion.usage.cacheReadTokens,
-      cacheCreationTokens: completion.usage.cacheCreationTokens,
+      cachedTokens: completion.usage.cachedTokens,
       costUsd,
       latencyMs,
     },

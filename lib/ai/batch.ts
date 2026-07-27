@@ -37,7 +37,6 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AiAuthzError, AiGatewayError } from './errors.js';
-import { cost, resolveModel, type ApiModel } from './model.js';
 import { render } from './render.js';
 import { insertContent, insertGeneration, resolvePrompt, RLS_REJECTION_CODE } from './store.js';
 import type { AiTask } from './tasks.js';
@@ -409,10 +408,10 @@ export async function submitBatch(
   // failures needing manual DB surgery to recover from — found in review before this
   // shipped.
   const prompt = await fetchPromptById(sb, run.prompt_id);
-  const model = resolveModel(prompt.model_default);
+  const model = provider.resolveModel(prompt.model_default);
   const params = prompt.params ?? {};
   const system = buildSystemFooter(params);
-  const cacheSystem = system.length >= MIN_CACHEABLE_CHARS;
+  const cacheableSystem = system.length >= MIN_CACHEABLE_CHARS;
   const maxTokens = Math.ceil((params.max_words ?? 200) * 2);
 
   const fanOut = await fetchFanOut(sb, run.school_id);
@@ -429,7 +428,7 @@ export async function submitBatch(
     customId: encodeCustomId(runId, f.studentId, f.classId),
     model,
     system,
-    cacheSystem,
+    cacheableSystem,
     user: render(prompt.template, { student_name: f.studentName, subject: f.subject }),
     maxTokens,
   }));
@@ -475,7 +474,7 @@ export async function submitBatch(
 async function ingestOneItem(
   sb: SupabaseClient,
   run: { school_id: string; prompt_id: string; prompt_version: number; task: AiTask },
-  model: ApiModel,
+  model: string,
   subjectByClassId: Map<string, string>,
   classId: string,
   studentId: string,
@@ -501,19 +500,12 @@ async function ingestOneItem(
   const subject = subjectByClassId.get(classId);
 
   const succeeded = item.status === 'succeeded' && !schoolMismatch && subject !== undefined && item.output !== undefined;
-  const usage = item.usage ?? { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 };
-  const costUsd = Number(
-    cost(
-      {
-        uncachedInputTokens: usage.inputTokens,
-        cacheReadTokens: usage.cacheReadTokens,
-        cacheCreationTokens: usage.cacheCreationTokens,
-        outputTokens: usage.outputTokens,
-      },
-      model,
-      true, // isBatch — the 50% discount (plan C4)
-    ).toFixed(6),
-  );
+  const usage = item.usage ?? { inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+  // item.costUsd is the provider's own full-precision figure (computed from the raw
+  // cache split before it was collapsed into `usage` above) — never recomputed here.
+  // Only set for a genuinely succeeded item; an errored/canceled/expired item was
+  // never billed, so 0 is correct, not a fallback covering a missing case.
+  const costUsd = Number((item.costUsd ?? 0).toFixed(6));
   const status: 'ok' | 'error' | 'timeout' = succeeded ? 'ok' : item.status === 'expired' ? 'timeout' : 'error';
 
   const generationId = await insertGeneration(sb, {
@@ -577,7 +569,7 @@ export async function ingestBatch(
   }
 
   const status = await provider.batchStatus(run.batch_id);
-  if (status.processingStatus !== 'ended') {
+  if (status.state !== 'completed') {
     // Not ready yet — the expected, common case while a cron loop polls. Not an
     // error: C1's return type has no "not ready" variant, so a silent no-op this
     // cycle is the correct signal.
@@ -585,7 +577,7 @@ export async function ingestBatch(
   }
 
   const prompt = await fetchPromptById(sb, run.prompt_id);
-  const model = resolveModel(prompt.model_default);
+  const model = provider.resolveModel(prompt.model_default);
   const subjectByClassId = await fetchSubjectByClassId(sb, run.school_id);
   const runForItems = {
     school_id: run.school_id,

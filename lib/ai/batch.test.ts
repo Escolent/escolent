@@ -106,6 +106,11 @@ function createStubBatchProvider(overrides: {
 } = {}) {
   const submitBatchCalls: BatchRequestItem[][] = [];
   const provider: Provider = {
+    id: 'stub',
+    resolveModel(value) {
+      if (value === null || value === undefined || value === 'claude-haiku') return 'claude-haiku-4-5';
+      return value;
+    },
     async complete() {
       throw new Error('complete() not used in batch tests');
     },
@@ -116,7 +121,7 @@ function createStubBatchProvider(overrides: {
     async batchStatus() {
       return (
         overrides.batchStatus ?? {
-          processingStatus: 'ended',
+          state: 'completed',
           counts: { processing: 0, succeeded: 0, errored: 0, canceled: 0, expired: 0 },
         }
       );
@@ -436,7 +441,7 @@ describe('ingestBatch', () => {
     let batchStatusCalled = false;
     provider.batchStatus = async () => {
       batchStatusCalled = true;
-      return { processingStatus: 'ended', counts: { processing: 0, succeeded: 0, errored: 0, canceled: 0, expired: 0 } };
+      return { state: 'completed', counts: { processing: 0, succeeded: 0, errored: 0, canceled: 0, expired: 0 } };
     };
 
     const result = await ingestBatch('run-1', supabase, provider);
@@ -450,7 +455,7 @@ describe('ingestBatch', () => {
       ai_batch_runs: [{ data: RUN_ROW, error: null }],
     });
     const { provider } = createStubBatchProvider({
-      batchStatus: { processingStatus: 'in_progress', counts: { processing: 5, succeeded: 0, errored: 0, canceled: 0, expired: 0 } },
+      batchStatus: { state: 'processing', counts: { processing: 5, succeeded: 0, errored: 0, canceled: 0, expired: 0 } },
     });
 
     const result = await ingestBatch('run-1', supabase, provider);
@@ -478,13 +483,13 @@ describe('ingestBatch', () => {
       ai_content: [{ data: { id: 'content-1' }, error: null }],
     });
     const { provider } = createStubBatchProvider({
-      batchStatus: { processingStatus: 'ended', counts: { processing: 0, succeeded: 1, errored: 1, canceled: 0, expired: 0 } },
+      batchStatus: { state: 'completed', counts: { processing: 0, succeeded: 1, errored: 1, canceled: 0, expired: 0 } },
       batchResults: [
         {
           customId: 'run-1:student-1:class-math',
           status: 'succeeded',
           output: 'Great progress.',
-          usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          usage: { inputTokens: 100, outputTokens: 50, cachedTokens: 0 },
           stopReason: 'end_turn',
         },
         { customId: 'run-1:student-2:class-science', status: 'errored' },
@@ -492,7 +497,7 @@ describe('ingestBatch', () => {
           customId: 'run-1:student-3:class-math',
           status: 'succeeded',
           output: 'Should not be drafted.',
-          usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          usage: { inputTokens: 100, outputTokens: 50, cachedTokens: 0 },
           stopReason: 'end_turn',
         },
       ],
@@ -524,13 +529,13 @@ describe('ingestBatch', () => {
       classes: CLASSES_FOR_INGEST,
     });
     const { provider } = createStubBatchProvider({
-      batchStatus: { processingStatus: 'ended', counts: { processing: 0, succeeded: 1, errored: 0, canceled: 0, expired: 0 } },
+      batchStatus: { state: 'completed', counts: { processing: 0, succeeded: 1, errored: 0, canceled: 0, expired: 0 } },
       batchResults: [
         {
           customId: 'some-other-run:student-9:class-math',
           status: 'succeeded',
           output: 'x',
-          usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 },
           stopReason: 'end_turn',
         },
       ],
@@ -562,20 +567,20 @@ describe('ingestBatch', () => {
       ],
     });
     const { provider } = createStubBatchProvider({
-      batchStatus: { processingStatus: 'ended', counts: { processing: 0, succeeded: 2, errored: 0, canceled: 0, expired: 0 } },
+      batchStatus: { state: 'completed', counts: { processing: 0, succeeded: 2, errored: 0, canceled: 0, expired: 0 } },
       batchResults: [
         {
           customId: 'run-1:student-1:class-math',
           status: 'succeeded',
           output: 'Poisoned item — write will fail.',
-          usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          usage: { inputTokens: 10, outputTokens: 10, cachedTokens: 0 },
           stopReason: 'end_turn',
         },
         {
           customId: 'run-1:student-2:class-science',
           status: 'succeeded',
           output: 'Healthy item.',
-          usage: { inputTokens: 10, outputTokens: 10, cacheReadTokens: 0, cacheCreationTokens: 0 },
+          usage: { inputTokens: 10, outputTokens: 10, cachedTokens: 0 },
           stopReason: 'end_turn',
         },
       ],

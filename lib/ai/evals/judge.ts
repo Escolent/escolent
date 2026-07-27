@@ -8,7 +8,15 @@
 // Cost difference at this volume (dozens of short completions) is negligible either
 // way, so this optimizes purely for judge quality — an Architect decision made
 // specifically to avoid re-baselining pass thresholds later after an "upgrade."
-import type { ApiModel } from '../model.js';
+//
+// EXTENDED 2026-07-27: this stays Claude Sonnet PERMANENTLY, even after Gemini
+// becomes the live product-facing generator — a deliberate exception, not a
+// half-switch. The judge is an internal QA tool, never customer-facing; a fixed,
+// independent judge is what makes cross-provider and cross-version quality
+// comparisons meaningful over time (the whole point of a stable rubric). Real report
+// generation for real schools goes fully to whichever provider is live; grading it
+// does not follow.
+import type { ApiModel } from '../provider-anthropic.js';
 import type { Provider } from '../provider.js';
 import type { EvalExample } from './types.js';
 
