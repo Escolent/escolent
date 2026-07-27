@@ -155,19 +155,55 @@ export function matchStudentByName(roster: RosterStudent[], rawName: string): Ma
 export interface AbsentOnDateAnswerInput {
   dateLabel: string;
   awayCount: number;
+  /** staff-reviewer fix: was a register actually taken (draft or
+   * submitted) for this date/scope at all? The absence of a register is
+   * NOT evidence that everyone was present — it is the absence of any
+   * evidence at all. Callers MUST thread this through from a real
+   * existence check (did a matching `attendance_registers` row come back?)
+   * rather than defaulting `awayCount` to 0 when nothing was found. */
+  registerTaken: boolean;
+  /** The class name, for the class-scoped caller ([classId]/actions.ts)
+   * only. `null`/omitted for the whole-school caller (attendance/actions.ts),
+   * which has no single class to name. */
+  classLabel?: string | null;
 }
 
+// Deliberately DIFFERENT definitions of "missed" from buildMostMissedAnswer
+// below — on purpose, not an oversight (staff-reviewer finding: the two
+// numbers must never silently mean different things to whoever reads
+// both). This function answers "who wasn't in the room for the full
+// session today", which should count a late arrival and an already-excused
+// absence alongside a plain absence — all three mean the student was not
+// present the whole time. buildMostMissedAnswer answers a different
+// question — "which students have an escalating PATTERN worth a pastoral
+// conversation" — where lateness and an already-excused, explained absence
+// are not the same signal as an unexplained one, so only `status =
+// 'absent'` counts there. Since the two answers measure different things
+// by design, each one's own wording says exactly what it counted, so a
+// Deputy Head asking both questions never mistakes one number for the
+// other.
 export function buildAbsentOnDateAnswer(input: AbsentOnDateAnswerInput): string {
-  if (input.awayCount === 0) {
-    return `Everyone was present on ${input.dateLabel}.`;
+  const { dateLabel, awayCount, registerTaken, classLabel } = input;
+  if (!registerTaken) {
+    return classLabel
+      ? `No register was taken for ${classLabel} on ${dateLabel}.`
+      : `No register was taken anywhere on ${dateLabel}.`;
   }
-  return `${input.awayCount} ${input.awayCount === 1 ? "student was" : "students were"} away on ${input.dateLabel}.`;
+  if (awayCount === 0) {
+    return `Everyone was present on ${dateLabel}.`;
+  }
+  return `${awayCount} ${awayCount === 1 ? "student was" : "students were"} marked away (absent, late, or excused) on ${dateLabel}.`;
 }
 
 export interface MostMissedAnswerInput {
   notableCount: number;
 }
 
+/** Counts ONLY `status = 'absent'` (never late/excused) — see the
+ * definitional note on buildAbsentOnDateAnswer above for why that's a
+ * deliberate, different choice from that function's broader "away" count.
+ * "Absences" in this sentence's own wording already says precisely what
+ * was counted. */
 export function buildMostMissedAnswer(input: MostMissedAnswerInput): string {
   if (input.notableCount === 0) {
     return "No students have any recorded absences this term.";

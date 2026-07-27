@@ -213,9 +213,23 @@ async function writeRegisterSubmit(params: WriteSubmitParams): Promise<WriteSubm
   // saveMarks: PostgREST's bulk insert/upsert requires every row to share
   // the same columns, and inserts (no `id`) vs. updates (target an
   // existing `id`) don't.
+  //
+  // `writtenMarks` accumulates what was ACTUALLY confirmed persisted, not
+  // what was merely requested — this is what `afterSnapshot` below gets
+  // built from (staff-reviewer fix: the amendment log must describe the
+  // real database state, never the submitted/intended one).
+  const writtenMarks: MarkSnapshotEntry[] = [];
+
   if (toInsert.length > 0) {
     const { error } = await supabase.from("attendance_marks").insert(toInsert);
     if (error) return { ok: false, message: genericFailure };
+    // A bulk INSERT is all-or-nothing — a WITH CHECK/constraint failure on
+    // any row aborts the whole statement rather than silently dropping just
+    // that row — so a successful call here means every row in `toInsert`
+    // now exists exactly as sent, safe to record as "written".
+    for (const row of toInsert) {
+      writtenMarks.push({ student_id: row.student_id, status: row.status, note: row.note });
+    }
   }
 
   // Updates go one row at a time so each carries its own `WHERE id = ... AND
@@ -233,16 +247,52 @@ async function writeRegisterSubmit(params: WriteSubmitParams): Promise<WriteSubm
       .select("id")
       .returns<{ id: string }[]>();
     if (error) return { ok: false, message: genericFailure };
-    if (!updated || updated.length === 0) conflict = true;
+    if (!updated || updated.length === 0) {
+      // This row was NOT written — someone else changed it since we read
+      // it. Do NOT add it to `writtenMarks`: recording it there would claim
+      // a database state that was never reached.
+      conflict = true;
+      continue;
+    }
+    writtenMarks.push({ student_id: item.studentId, status: item.changes.status, note: item.changes.note });
+  }
+
+  // staff-reviewer fix (the most serious finding on this function): the
+  // amendment insert MUST run only after this conflict check, never before
+  // it. `attendance_register_amendments`' entire purpose is to be a
+  // trustworthy record of what actually changed and by whom — writing an
+  // amendment for a submission that also failed its concurrency guard would
+  // record a before->after transition that was never actually persisted,
+  // while the teacher who triggered it is told "reload — nothing was
+  // saved". This is the exact bug approveMarkProposal (above) already
+  // avoids, by checking its own single-row conflict and returning early
+  // BEFORE ever touching attendance_register_amendments; this brings
+  // writeRegisterSubmit in line with that same discipline.
+  if (conflict) {
+    return { ok: false, message: "Someone else changed this register at the same time — reload to see the current values." };
   }
 
   if (isAmend) {
-    const afterSnapshot: MarkSnapshotEntry[] = studentIds.map((id) => {
-      const status = statusByStudent.get(id) ?? "present";
-      const note = status === "excused" ? (noteByStudent.get(id) ?? "").trim() || null : null;
-      return { student_id: id, status, note };
-    });
-    if (marksChanged(beforeSnapshot, afterSnapshot)) {
+    // ⚑ JUDGMENT (staff-reviewer's secondary finding on this function): a
+    // student who had a mark on this register and has since been
+    // UN-ENROLLED from the class still has a live `attendance_marks` row
+    // (enrolment ending never deletes past marks), but `writtenMarks` only
+    // ever covers `studentIds` — the CURRENTLY enrolled roster, because
+    // that's the only set `planRegisterSave` plans a write for. If
+    // `beforeSnapshot` (every live mark on this register, fetched before
+    // any write) were compared against `afterSnapshot` as-is, an
+    // unenrolled student's untouched mark would look like it was REMOVED —
+    // a phantom diff describing a change that never happened. The fix:
+    // restrict `beforeSnapshot` to the same currently-enrolled set before
+    // diffing/storing, so the amendment only ever describes students this
+    // write actually touched. Their mark row itself is untouched and
+    // remains fully readable in `attendance_marks` and in any EARLIER
+    // amendment that legitimately covered them — this only keeps them out
+    // of a diff about a write that was never about them.
+    const touchedIds = new Set(studentIds);
+    const beforeForDiff = beforeSnapshot.filter((m) => touchedIds.has(m.student_id));
+    const afterSnapshot: MarkSnapshotEntry[] = writtenMarks;
+    if (marksChanged(beforeForDiff, afterSnapshot)) {
       // Deliberately NOT written into `audit_events` — see the migration's
       // own comment (20260727140000_attendance.sql) for why that table's
       // write path is closed to `authenticated` by design. This is an
@@ -251,14 +301,10 @@ async function writeRegisterSubmit(params: WriteSubmitParams): Promise<WriteSubm
         school_id: schoolId,
         register_id: registerId,
         amended_by: staffId,
-        before: beforeSnapshot,
+        before: beforeForDiff,
         after: afterSnapshot,
       });
     }
-  }
-
-  if (conflict) {
-    return { ok: false, message: "Someone else changed this register at the same time — reload to see the current values." };
   }
 
   return { ok: true, message: isAmend ? "Register updated." : "Register submitted." };
@@ -672,11 +718,25 @@ export async function askAttendanceAssistant(classId: string, dateIso: string, q
     return {
       status: "ok",
       message: null,
-      result: { kind: "query", askedText: trimmed, answerText: buildAbsentOnDateAnswer({ dateLabel: resolvedDate, awayCount }), provenance },
+      result: {
+        kind: "query",
+        askedText: trimmed,
+        // registerTaken: !!reg — staff-reviewer fix: whether a register
+        // exists at all (not just its away count, which defaults to 0
+        // either way) is what decides the phrasing.
+        answerText: buildAbsentOnDateAnswer({ dateLabel: resolvedDate, awayCount, registerTaken: !!reg, classLabel: klass.name }),
+        provenance,
+      },
     };
   }
 
-  // most_missed_this_term — this class's current term.
+  // most_missed_this_term — this class's current term. Aggregated in
+  // Postgres via the attendance_notable_absentees RPC (staff-reviewer fix:
+  // this used to fetch every register in the term, then every mark on every
+  // one of those registers, into this Server Action just to count in JS —
+  // bounded by one class here so the old approach wouldn't break at the
+  // scale the school-wide version could, but there's no reason to keep two
+  // copies of the same query shape once one of them needed fixing anyway).
   const { data: terms } = await supabase
     .from("terms")
     .select("id, name, starts_on, ends_on, sort_order")
@@ -687,29 +747,19 @@ export async function askAttendanceAssistant(classId: string, dateIso: string, q
 
   let notableCount = 0;
   if (currentTerm) {
-    const { data: registersInTerm } = await supabase
-      .from("attendance_registers")
-      .select("id")
-      .eq("school_id", membership.schoolId)
-      .eq("class_id", classId)
-      .gte("date", currentTerm.starts_on)
-      .lte("date", currentTerm.ends_on)
-      .is("deleted_at", null)
-      .returns<{ id: string }[]>();
-    const registerIds = (registersInTerm ?? []).map((r) => r.id);
-    if (registerIds.length > 0) {
-      const { data: absences } = await supabase
-        .from("attendance_marks")
-        .select("student_id")
-        .eq("school_id", membership.schoolId)
-        .in("register_id", registerIds)
-        .eq("status", "absent")
-        .is("deleted_at", null)
-        .returns<{ student_id: string }[]>();
-      const counts = new Map<string, number>();
-      for (const a of absences ?? []) counts.set(a.student_id, (counts.get(a.student_id) ?? 0) + 1);
-      notableCount = [...counts.values()].filter((n) => n >= NOTABLE_ABSENCE_THRESHOLD).length;
-    }
+    // NOTE ON TYPING: see the matching comment in attendance/actions.ts's
+    // countNotableAbsentees — `.rpc(...).returns<T[]>()` misfires against
+    // this project's untyped SupabaseClient, so the cast below stands in
+    // for that generic.
+    const { data } = await supabase.rpc("attendance_notable_absentees", {
+      p_school_id: membership.schoolId,
+      p_class_ids: [classId],
+      p_start_date: currentTerm.starts_on,
+      p_end_date: currentTerm.ends_on,
+      p_min_count: NOTABLE_ABSENCE_THRESHOLD,
+    });
+    const absentees = (data ?? []) as { student_id: string; absence_count: number }[];
+    notableCount = absentees.length;
   }
 
   return {

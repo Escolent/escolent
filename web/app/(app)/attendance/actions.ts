@@ -93,14 +93,17 @@ export async function askAttendanceOverview(dateIso: string, query: string): Pro
 
   if (intent.queryType === "absent_on_date") {
     const resolvedDate = resolveQueryDate(intent.date, dateIso);
-    const awayCount = await countAwayOnDate(supabase, membership.schoolId, classIds, resolvedDate);
+    const { awayCount, registerTaken } = await countAwayOnDate(supabase, membership.schoolId, classIds, resolvedDate);
     return {
       status: "ok",
       message: null,
       result: {
         kind: "query",
         askedText: trimmed,
-        answerText: buildAbsentOnDateAnswer({ dateLabel: resolvedDate, awayCount }),
+        // classLabel: null — this is the whole-school query, there is no
+        // single class to name (see [classId]/actions.ts for the
+        // class-scoped equivalent, which passes the class's own name).
+        answerText: buildAbsentOnDateAnswer({ dateLabel: resolvedDate, awayCount, registerTaken, classLabel: null }),
         provenance,
       },
     };
@@ -126,6 +129,16 @@ export async function askAttendanceOverview(dateIso: string, query: string): Pro
   };
 }
 
+interface AwayOnDateResult {
+  awayCount: number;
+  /** staff-reviewer fix: did a register (draft or submitted) actually exist
+   * for this date, across the school's classes, at all? `awayCount` alone
+   * can't distinguish "checked, zero were away" from "nothing was ever
+   * recorded" — both used to return 0 and get reported as "everyone was
+   * present", a false safety claim built from missing data. */
+  registerTaken: boolean;
+}
+
 // Shared with [classId]/actions.ts's own query handling would duplicate
 // this; kept small and local since the class-scoped version there filters
 // by ONE register (a plain .eq), not a whole-school IN-list — different
@@ -135,8 +148,8 @@ async function countAwayOnDate(
   schoolId: string,
   classIds: string[],
   dateIso: string,
-): Promise<number> {
-  if (classIds.length === 0) return 0;
+): Promise<AwayOnDateResult> {
+  if (classIds.length === 0) return { awayCount: 0, registerTaken: false };
   const { data: registers } = await supabase
     .from("attendance_registers")
     .select("id")
@@ -146,7 +159,7 @@ async function countAwayOnDate(
     .is("deleted_at", null)
     .returns<{ id: string }[]>();
   const registerIds = (registers ?? []).map((r: { id: string }) => r.id);
-  if (registerIds.length === 0) return 0;
+  if (registerIds.length === 0) return { awayCount: 0, registerTaken: false };
   const { count } = await supabase
     .from("attendance_marks")
     .select("id", { count: "exact", head: true })
@@ -154,9 +167,24 @@ async function countAwayOnDate(
     .in("register_id", registerIds)
     .neq("status", "present")
     .is("deleted_at", null);
-  return count ?? 0;
+  return { awayCount: count ?? 0, registerTaken: true };
 }
 
+// staff-reviewer fix: this used to fetch every register in the term across
+// every class, then every absent mark on every one of those registers, into
+// this Server Action, and aggregate in JS with a Map — at a real school
+// (thousands of registers/marks a term across dozens of classes) that risks
+// PostgREST request-size/URL-length limits (a huge `.in("register_id",
+// [...])` list) and pulls far more data into this action than it needs.
+// Pushed into Postgres instead, via the attendance_notable_absentees RPC
+// (supabase/migrations/20260727150000_attendance_absence_counts_rpc.sql) —
+// a plain SECURITY INVOKER function, so it runs as the caller's own
+// `authenticated` role and is scoped by the SAME RLS policies as every
+// other query in this file (`is_school_staff`), never a service-role-style
+// bypass. countAwayOnDate above is NOT changed to use it: that one query is
+// bounded by "registers for one day across this school's classes" (at most
+// one register per class), a much smaller and non-scaling shape than "every
+// register across an entire TERM", so the same fix isn't needed there yet.
 async function countNotableAbsentees(
   supabase: SupabaseClient,
   schoolId: string,
@@ -164,26 +192,22 @@ async function countNotableAbsentees(
   term: Term,
 ): Promise<number> {
   if (classIds.length === 0) return 0;
-  const { data: registers } = await supabase
-    .from("attendance_registers")
-    .select("id")
-    .eq("school_id", schoolId)
-    .in("class_id", classIds)
-    .gte("date", term.starts_on)
-    .lte("date", term.ends_on)
-    .is("deleted_at", null)
-    .returns<{ id: string }[]>();
-  const registerIds = (registers ?? []).map((r: { id: string }) => r.id);
-  if (registerIds.length === 0) return 0;
-  const { data: absences } = await supabase
-    .from("attendance_marks")
-    .select("student_id")
-    .eq("school_id", schoolId)
-    .in("register_id", registerIds)
-    .eq("status", "absent")
-    .is("deleted_at", null)
-    .returns<{ student_id: string }[]>();
-  const counts = new Map<string, number>();
-  for (const a of absences ?? []) counts.set(a.student_id, (counts.get(a.student_id) ?? 0) + 1);
-  return [...counts.values()].filter((n) => n >= NOTABLE_ABSENCE_THRESHOLD).length;
+  // NOTE ON TYPING: this project has no generated Supabase `Database` type
+  // (every client is the plain, untyped `SupabaseClient`), and with that
+  // default, `.rpc(...).returns<T[]>()`'s own type-level array/single-object
+  // guard misfires on an untyped RPC call (it cannot tell the function
+  // returns a SET, not one row) — a TypeScript-only quirk, not a runtime
+  // one. Casting the raw `data` below is the same "we know the real shape,
+  // Postgres/RLS enforces it at runtime" trust every other `.returns<T>()`
+  // call in this codebase already places in the client, just expressed as
+  // a cast instead of a generic here because that's the form that compiles.
+  const { data } = await supabase.rpc("attendance_notable_absentees", {
+    p_school_id: schoolId,
+    p_class_ids: classIds,
+    p_start_date: term.starts_on,
+    p_end_date: term.ends_on,
+    p_min_count: NOTABLE_ABSENCE_THRESHOLD,
+  });
+  const absentees = (data ?? []) as { student_id: string; absence_count: number }[];
+  return absentees.length;
 }

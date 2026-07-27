@@ -112,19 +112,37 @@ describe("matchStudentByName — deterministic, real-roster matching", () => {
 });
 
 describe("deterministic query-answer phrasing", () => {
-  it("buildAbsentOnDateAnswer — nobody away", () => {
-    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 0 })).toBe(
+  it("buildAbsentOnDateAnswer — nobody away, register was taken", () => {
+    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 0, registerTaken: true })).toBe(
       "Everyone was present on Fri 24 Jul.",
     );
   });
 
-  it("buildAbsentOnDateAnswer — singular vs plural", () => {
-    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 1 })).toBe(
-      "1 student was away on Fri 24 Jul.",
+  it("buildAbsentOnDateAnswer — singular vs plural, and states what's counted", () => {
+    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 1, registerTaken: true })).toBe(
+      "1 student was marked away (absent, late, or excused) on Fri 24 Jul.",
     );
-    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 3 })).toBe(
-      "3 students were away on Fri 24 Jul.",
+    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 3, registerTaken: true })).toBe(
+      "3 students were marked away (absent, late, or excused) on Fri 24 Jul.",
     );
+  });
+
+  it("buildAbsentOnDateAnswer — no register taken (class-scoped): never claims everyone was present", () => {
+    expect(
+      buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 0, registerTaken: false, classLabel: "Year 7 Maths" }),
+    ).toBe("No register was taken for Year 7 Maths on Fri 24 Jul.");
+  });
+
+  it("buildAbsentOnDateAnswer — no register taken (whole-school, no classLabel): distinct phrasing, still never claims presence", () => {
+    expect(buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 0, registerTaken: false })).toBe(
+      "No register was taken anywhere on Fri 24 Jul.",
+    );
+  });
+
+  it("buildAbsentOnDateAnswer — registerTaken:false wins even if awayCount is somehow nonzero (should never happen, but the phrasing must not silently ignore the flag)", () => {
+    expect(
+      buildAbsentOnDateAnswer({ dateLabel: "Fri 24 Jul", awayCount: 2, registerTaken: false, classLabel: "Year 7 Maths" }),
+    ).toBe("No register was taken for Year 7 Maths on Fri 24 Jul.");
   });
 
   it("buildMostMissedAnswer — nobody notable", () => {
