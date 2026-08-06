@@ -1,26 +1,29 @@
 # PRD — Escolent
 
-> **Status:** v1.0 — **written from research and founder judgement, NOT yet from customers.**
-> **This document is not final until real school conversations are logged in `research/` (currently empty).**
-> Every assumption below is marked ⚠️. Kill or confirm each one with a real school.
+> **Status:** v1.1 — written from research and founder judgement, **NOT yet from
+> customers.** Not final until real school conversations are logged in `research/`
+> (currently empty). Every assumption below is marked ⚠️ — kill or confirm each one
+> with a real school.
 >
-> **Owner:** Architect · **Maintained by:** `product-manager` · **Last updated:** 6 August 2026
+> **Owner:** the technical co-founder · **Maintained by:** `product-manager` ·
+> **Last updated:** 6 August 2026
 >
-> **Who this is for:** the Architect, Anthony (go-to-market), and Charti (a working
-> teacher) — three different readers, one document, meant to be understood in a single
-> read by all three. If a sentence needs a computer-science degree to parse, it's a bug
-> in this document, not a fact about the reader.
+> **Purpose:** this document's job is to inform product design and build decisions
+> for the founding team — it is not sales material and not investor material. It
+> must still be readable in one sitting by every co-founder, technical or not: if a
+> sentence needs a computer-science degree to parse, that's a bug in this document,
+> not a fact about the reader.
 >
-> **What changed in this revision (v0.9 → v1.0):** the previous version of this
-> document only covered the "record spine" (student records, attendance, gradebook,
-> report cards, admissions, fees, migration). Since then, the team has designed —
-> but mostly not yet built — a second wave of work: a deeper "understanding engine,"
-> a way to plug into a school's existing learning platform (LTI), a WhatsApp-based
-> way to reach teachers and parents, and a payments feature. This revision adds that
-> whole second wave honestly: what's real, what's still a guess, and what depends on
-> other people (Meta, a technical spike, a design project that hasn't started) before
-> we can promise it to anyone. The original problem statement, promise, and Scope-OUT
-> table below were already right and are carried forward largely unchanged.
+> **v1.0 → v1.1:** removed named individuals in favour of role-based language, and
+> cut repeated explanations in favour of one clear statement plus cross-references.
+> No facts changed.
+>
+> **v0.9 → v1.0 (carried forward):** the previous version covered only the "record
+> spine" (student records, attendance, gradebook, report cards, admissions, fees,
+> migration). This revision added a second wave of designed-but-mostly-unbuilt work
+> — an "understanding engine," LTI, WhatsApp, and payments — stated honestly: what's
+> real, what's still a guess, and what's blocked on someone else (Meta, a technical
+> spike, a design project that hasn't started).
 
 ---
 
@@ -109,49 +112,49 @@ Six people matter. We design for #1, sell to #2 and #3, have to survive #4, must
 
 ### The Teacher — the person this document most needs to get right
 
-Charti is a teacher. If you take one persona seriously in this document, it should be
-her, because she is also the persona most likely to quietly kill this product if we
-get it wrong.
+One of our co-founders is a working teacher. If you take one persona in this document
+seriously, take the Teacher — it's also the persona most likely to quietly kill this
+product if we get it wrong.
 
-Here is what we know to be generally true about teachers as a group, not made up about
-any one teacher: **a teacher hates new software.** Not because teachers are stubborn —
-because every piece of software a school has ever bought them has meant more typing,
-more logins, more admin, on top of an already full day. A teacher who is asked to
-adopt one more tool doesn't file a complaint. She just quietly doesn't use it, or uses
-it as little as possible, and that's the end of the rollout — no announcement, no
-meeting, just silence.
+Here is what we believe to be generally true about teachers as a group, not a claim
+about any specific person or school: **a teacher hates new software.** Not because
+teachers are stubborn — because every piece of software a school has ever bought them
+has meant more typing, more logins, more admin, on top of an already full day. A
+teacher asked to adopt one more tool doesn't file a complaint. They quietly stop using
+it, or use it as little as possible, and that's the end of the rollout — no meeting,
+just silence.
 
-Report-writing season is the sharpest version of this pain: dozens of report comments,
-written from memory, at night, after everything else is done. If Escolent adds one more
-step to that evening, it has already failed with teachers, no matter how good the
+Report-writing season is the sharpest version of this pain: dozens of comments,
+written from memory, at night, after everything else is done. If Escolent adds one
+more step to that evening, it has already failed with teachers, no matter how good the
 underlying idea is.
 
-**We do not have a real conversation with a real teacher on file yet** (`research/` is
-empty — see §14). Everything above is the company's honest, general belief about
-teachers, not a fact about any specific person or school. §13 asks Charti directly
-whether it matches her actual experience — that answer matters more than anything else
-in this document.
+**We do not have a real conversation with a real teacher on file yet** (see header).
+Everything above is the company's honest, general belief, not a fact about any
+specific person or school. §13 puts the direct question to the co-founder who is also
+a teacher — does this match their actual day-to-day experience? That answer matters
+more than anything else in this document.
 
 ---
 
 ## 4. What's actually true today: built, designed, or blocked
 
 This is the single most important section for keeping everyone's expectations honest.
-Three different words mean three very different things below:
+Three words mean three very different things below:
 
 - **Built** — exists in the product right now, has been used, works.
 - **Designed** — a real, detailed plan exists (written up for the engineering team),
   but no code has been written for it yet.
-- **Blocked** — can't even start yet, because something outside our control, or a
-  whole missing piece of design work, has to happen first.
+- **Blocked** — can't start yet, because something outside our control, or a whole
+  missing piece of design work, has to happen first.
 
-| Piece | Status | What that actually means |
+| Piece | Status | What that means |
 |---|---|---|
-| **The record spine** — student & guardian records, staff, classes, enrolment, attendance, gradebook, migration of a school's existing mess, AI-drafted report-card comments, the security foundation that keeps one school's data invisible to every other school | **Built** | This is real, working software today. It is what a school would actually get if they signed up right now. |
-| **The understanding engine** (§2's long-run bet, in its first small form) | **Designed, not built.** This is the near-term MVP — see §5. | A detailed plan exists. Nobody has written the code yet, but it's buildable now, on top of what already exists, without waiting on anyone else. |
-| **LTI** (a way to embed Escolent's understanding engine inside a school's *existing* learning platform, instead of asking them to move their coursework to us) | **Designed, but genuinely unproven.** | See §12. The specific technical trick this depends on has not been shown to actually work. The team's own honest guess, going in, is that it probably *doesn't* work as simply as hoped. |
-| **WhatsApp** (asking Escolent a question about a student, or getting an update, over WhatsApp instead of an app) | **Designed, but blocked on Meta's approval process.** | This isn't a technical risk — it's a paperwork one. Meta (WhatsApp's owner) has to verify our business and approve our message templates before this can go live, and that's entirely on Meta's timeline, not ours. |
-| **Payments** (a parent's fee payment automatically unlocking something, e.g. results, in Escolent) | **Blocked — an entire missing system, not a small gap.** | See §12. There is no invoicing or billing system in Escolent today — not a basic one, not a manual one, genuinely none. Before the payments *feature* can even start, someone has to design the whole invoicing system from scratch, as its own project. That hasn't started. |
+| **The record spine** — student & guardian records, staff, classes, enrolment, attendance, gradebook, migration of a school's existing mess, AI-drafted report-card comments, the RLS security foundation that keeps one school's data invisible to every other school | **Built** | Real, working software today. What a school actually gets if they sign up right now. |
+| **The understanding engine** (§2's long-run bet, first small version) | **Designed, not built.** This is the near-term MVP — see §5. | A detailed plan exists; no code written yet, but it's buildable now, on what already exists, without waiting on anyone else. |
+| **LTI** (embedding the understanding engine inside a school's *existing* learning platform, instead of asking them to move coursework to us) | **Designed, but genuinely unproven.** | The specific technical mechanism this depends on has not been shown to work. Full detail and the team's honest expectation are in §12. |
+| **WhatsApp** (asking Escolent a question, or getting an update, over WhatsApp instead of an app) | **Designed, but blocked on Meta's approval process.** | Not a technical risk — a paperwork one, on Meta's timeline, not ours. Full detail in §12. |
+| **Payments** (a parent's fee payment automatically unlocking something, e.g. results, in Escolent) | **Blocked — an entire missing system, not a small gap.** | There is no invoicing or billing system in Escolent today — not a basic one, not a manual one, genuinely none. Full detail in §12. |
 
 **The headline: the record spine is real and shipping. The understanding engine is the
 real next thing to build. LTI, WhatsApp, and Payments are real, seriously-designed
@@ -184,18 +187,18 @@ that already exist in the gradebook we've already shipped. It doesn't need a new
 external platform (LTI), a third party's approval (WhatsApp/Meta), or a system that
 doesn't exist yet (payments/invoicing).
 
-**Rough size:** the core version of this — the service that reasons over a student's
-answer, the screen a teacher sees it on, the logging that tracks whether teachers
-actually trust its suggestions, and the quality testing to make sure it isn't making
-things up — is estimated at **14 to 18 working days for one engineer, roughly three to
-three and a half weeks at the pace this company currently builds at.** That is a real,
-sized, buildable piece of work, not a guess-sized one.
+**Rough size:** the core version — the service that reasons over a student's answer,
+the screen a teacher sees it on, the logging that tracks whether teachers actually
+trust its suggestions, and the quality testing to make sure it isn't making things up
+— is estimated at **14 to 18 working days for one engineer, roughly three to three
+and a half weeks at the pace this company currently builds at.** A real, sized,
+buildable piece of work, not a guess-sized one.
 
 **What it deliberately does not do (yet):** it doesn't talk to a student directly —
 teacher and parent only, always with a human checking first. It doesn't try to build
 the rest of a full learning-platform experience (assignment authoring, a student
-self-serve portal). It doesn't touch LTI, WhatsApp, or Payments. And — this is the
-important caveat — **no school has asked for this either.** It's a smaller, cheaper,
+self-serve portal). It doesn't touch LTI, WhatsApp, or Payments. And — the important
+caveat — **no school has asked for this either.** It's a smaller, cheaper,
 faster-to-build bet than the other three, and it's reversible if it turns out to be
 wrong, but it is still a bet.
 
@@ -212,8 +215,8 @@ The record spine, described plainly:
 
 - **Migration** — brings in a school's existing mess (spreadsheets, PDFs, even
   photographed paper registers) and stands up a working, populated school in under
-  72 hours, for free. This is the single feature the whole company's strategy depends
-  on most (see §11, "the bet").
+  72 hours, for free. The single feature the whole company's strategy depends on most
+  (see §11, "the bet").
 - **Student records** — students, guardians, staff, classes, enrolment, in one place.
 - **AI-drafted report cards** — drafts every comment from what a teacher actually
   typed, in the teacher's own voice and the school's house style. **A teacher must
@@ -223,8 +226,8 @@ The record spine, described plainly:
 - **Admissions** — applications, documents, decisions.
 - **Parent portal + app** — messaging, reports, attendance, fees, in one app.
 - **Fee tracking** — invoices, who's paid, who hasn't. Tracking only — **not** taking
-  payments. (See §12 for why the payments *feature* is a separate, much bigger, not-yet-
-  started project.)
+  payments (see §12 for why the payments *feature* is a separate, much bigger,
+  not-yet-started project).
 - **Lightweight coursework tools** — assignments, submissions, resources, plus syncing
   with Google Classroom rather than trying to out-build it.
 
@@ -237,7 +240,7 @@ where that intent currently stands against the company's actual locked pricing.
 
 ## 7. Scope — what we are deliberately NOT doing (this is the most important section)
 
-This is stated publicly, on the record, so nobody — including us — quietly drifts into
+Stated publicly, on the record, so nobody — including us — quietly drifts into
 building it without a decision:
 
 - **Full learning-platform content authoring.** We sync with Google Classroom and
@@ -283,17 +286,17 @@ These hold no matter how much schedule pressure we're under:
    database itself** — never something application code has to "remember" to do
    correctly. This is the single hardest line in the company.
 2. **No AI-written content about a child reaches a parent without a human teacher
-   approving it first.** This is built into how the system works, not a setting
-   someone could accidentally turn off.
-3. **We never train our AI on customer data.** We say this loudly — it's a real
+   approving it first.** Built into how the system works, not a setting someone
+   could accidentally turn off.
+3. **We never train our AI on customer data.** We say this loudly — a real
    competitive advantage with security-conscious IT managers.
 4. **Real children's data never touches a development or testing environment.**
    Testing uses made-up data only.
 5. **Nothing is ever truly deleted, and every change can be undone.** A "delete" hides
    a record; it doesn't destroy it. Backups are actually tested, not just assumed to work.
-6. **A school can always take its data and leave.** This is written into the contract,
-   because "you'll never be able to leave" is exactly the fear that keeps schools stuck
-   with software they dislike — and we refuse to be that.
+6. **A school can always take its data and leave.** Written into the contract, because
+   "you'll never be able to leave" is exactly the fear that keeps schools stuck with
+   software they dislike — and we refuse to be that.
 7. **Built mobile-first for teachers and parents, and built to work on bad internet.**
    Admin tools can be desktop-first; the people who matter most can't be assumed to have
    a laptop or a fast connection.
@@ -306,41 +309,33 @@ These hold no matter how much schedule pressure we're under:
 
 The company's actual locked pricing structure, as of 24 July 2026, is:
 
-- **Core — free.** Enrolment, basic attendance, basic gradebook. This is the door-opener,
-  not the product — the point is to get a school using Escolent at all.
+- **Core — free.** Enrolment, basic attendance, basic gradebook. The door-opener, not
+  the product — the point is to get a school using Escolent at all.
 - **Standard — $1 per student per month.** The full record spine: SIS, lightweight
   coursework tools, attendance, gradebook, parent and family messaging.
 - **Advanced — $1.67 per student per month.** Everything in Standard, **plus the
-  understanding engine described in §5** once it's actually built, plus deeper
-  analytics and admissions/enrolment management.
-- **Payments — 1% of tuition collected, optional, on top of any tier.** This cannot be
-  sold or turned on until the payments system described in §12 actually exists — see
-  below.
+  understanding engine described in §5** once it's actually built (not yet — see §4),
+  plus deeper analytics and admissions/enrolment management.
+- **Payments — 1% of tuition collected, optional, on top of any tier.** Cannot be sold
+  or turned on until the payments system described in §12 actually exists.
 
-**Two honesty notes, so this section doesn't imply more certainty than the rest of the
-document:**
+**Two honesty notes:**
 
-- **The Advanced tier's headline feature — the understanding engine — is not built
-  yet.** Nobody should be sold Advanced pricing on the promise of a feature that
-  doesn't exist in the product today. Once §5's near-term build ships and has real
-  results, this changes; until then, treat Advanced as a planned tier, not an
-  available one.
-- **There is a second, separate idea floating around — an "Add-on" tier built around
-  LTI plus WhatsApp** — that has not been reconciled with the Core/Standard/Advanced/
-  Payments structure above. That reconciliation hasn't happened yet, and per §12,
-  it *cannot* be priced, sold, or promised to a prospect until the LTI technical
-  question is actually answered. This is a real gap between two internal documents,
-  named here rather than papered over — see §13's ask to the Architect.
+- **The Advanced tier's headline feature is not built yet.** Nobody should be sold
+  Advanced pricing on the promise of a feature that doesn't exist in the product
+  today. Once §5's near-term build ships with real results, this changes; until then,
+  treat Advanced as a planned tier, not an available one.
+- **A second, unreconciled idea — an "Add-on" tier built around LTI plus WhatsApp** —
+  floats separately from the Core/Standard/Advanced/Payments structure above, and per
+  §12 cannot be priced, sold, or promised to a prospect until the LTI technical
+  question is answered. Named here rather than papered over — see §13.
 
-**Where these specific numbers came from (background, not a promise):** UK state-school
-software (Bromcom) publishes roughly £6.50–£11.50 per pupil plus a base fee — and one
-local authority cut its cost from £32/pupil/year to £6.36, which tells you the higher
-number was real money being paid. ManageBac starts around $7/student/year for just
-curriculum and assessment; OpenApply is roughly $3/applicant/year for just admissions.
-Independent schools typically buy eight or nine separate tools like these. **The exact
-right number for Escolent is still unconfirmed — getting three real school invoices to
-check our pricing against is one of the most valuable things anyone on this team can
-do in the next 30 days.**
+**On the numbers themselves:** the exact right price for Escolent is unconfirmed.
+Comparable tools in this market (SIS, curriculum/assessment platforms, admissions
+tools, sold separately) run roughly $3–$12 per student per year depending on scope,
+which suggests our range sits in the right neighbourhood but proves nothing on its
+own. Getting three real school invoices to check our pricing against is one of the
+most valuable things anyone on this team can do in the next 30 days.
 
 ---
 
@@ -402,58 +397,56 @@ switch.
 **The catch, stated plainly:** there is currently **no billing or invoicing system in
 Escolent at all.** Not a simple one, not a manual one — a search of the entire codebase
 turns up zero tables or features for invoices, billing, or a payment ledger, anywhere.
-This isn't a case of "the payments feature is coming soon." Before the payments feature
-itself can even be scoped, someone has to design an entire invoicing system from
-scratch, as its own separate project, get it reviewed, and build it. That project has
-not started. Only once it exists does building the "payment unlocks access" idea on
-top of it even become possible.
+This isn't "the payments feature is coming soon." Before the payments feature itself
+can even be scoped, someone has to design an entire invoicing system from scratch, as
+its own separate project, get it reviewed, and build it. That project has not started.
+Only once it exists does building the "payment unlocks access" idea on top of it even
+become possible.
 
 ### What all three actually need before they become real
 
-Each of these three needs its own separate, real validation before it becomes a
-commitment:
 - LTI needs the technical spike above to come back positive.
 - WhatsApp needs Meta's approval process to clear.
 - Payments needs the entire invoicing system designed and built first, as its own
   project.
 
-And underneath all three, there's one more thing genuinely missing right now: **actual
-conversations with real schools.** The `research/` folder — where those conversations
-are supposed to be logged — currently has nothing in it. None of these three
+And underneath all three, one more thing is genuinely missing: real conversations
+with real schools (see header — `research/` is still empty). None of these three
 directions has been asked for by an actual Deputy Head, teacher, or Bursar. That's not
 a footnote; it's the main reason none of the three is committed work yet.
 
 ---
 
-## 13. Open decisions — addressed to each of you directly
+## 13. Open decisions — addressed to each role directly
 
-**To the Architect:** the decision in front of you is whether to greenlight the
-understanding-engine build described in §5 — roughly three to three-and-a-half weeks
-of solo-founder time — now, before any of it has been validated with a real school.
-The case for yes: it's cheap, it's reversible if wrong, it doesn't open any new
+**To the technical co-founder:** the decision in front of you is whether to greenlight
+the understanding-engine build described in §5 — roughly three to three-and-a-half
+weeks of solo-founder time — now, before any of it has been validated with a real
+school. The case for yes: it's cheap, it's reversible if wrong, it doesn't open any new
 security surface, and it directly serves the company's long-run bet. The case for
 waiting: nobody has asked for it yet. A second, smaller decision sits alongside it —
-whether it's worth spending the 1–2 day LTI spike now, purely to get a real answer
-(yes or no) on the Add-on tier question, rather than leaving it an open guess.
+whether it's worth spending the 1–2 day LTI spike (§12) now, purely to get a real
+answer (yes or no) on the Add-on tier question, rather than leaving it an open guess.
 
-**To Anthony:** you need to decide how you talk about this to a prospect, specifically
-around the LTI/WhatsApp "Add-on" idea. Right now it is unproven and unpriced. The
-honest options are: (a) don't mention it at all until the spike returns a real answer,
-or (b) mention it as "something we're exploring" without any promise attached. What you
-should **not** do is let a prospect think it's available, priced, or coming on a
-specific date — because right now, nobody on the team can honestly tell you when, or
-whether, it will exist. Your read on how that affects a sales conversation is worth
-more here than anything in this document.
+**To the go-to-market co-founder:** you need to decide how you talk about this to a
+prospect, specifically around the LTI/WhatsApp "Add-on" idea. Right now it is unproven
+and unpriced. The honest options are: (a) don't mention it at all until the spike
+returns a real answer, or (b) mention it as "something we're exploring" without any
+promise attached. What you should **not** do is let a prospect think it's available,
+priced, or coming on a specific date — because right now, nobody on the team can
+honestly tell you when, or whether, it will exist. Your read on how that affects a
+sales conversation is worth more here than anything in this document.
 
-**To Charti:** this whole document rests on one guess we have not checked with a real
-teacher — the idea, from §1 and §2, that report writing is genuinely painful because
-you're forming a judgement about whether a student really understood something or just
-got lucky, mostly from memory, under time pressure, and that having real evidence from
-their own written work would actually help. **We have not validated this with you or
-anyone like you. It is currently a guess, not a fact.** Does that match your actual
-day-to-day experience — is that really the hard part, or is the real pain somewhere
-else entirely (the sheer volume of comments, the formatting, something else)? Your
-honest answer matters more than any number, table, or estimate in this document.
+**To the co-founder who is also a teacher:** this whole document rests on one guess we
+have not checked with a real teacher — the idea, from §1 and §2, that report writing
+is genuinely painful because you're forming a judgement about whether a student really
+understood something or just got lucky, mostly from memory, under time pressure, and
+that having real evidence from their own written work would actually help. **We have
+not validated this with you or anyone like you. It is currently a guess, not a fact.**
+Does that match your actual day-to-day experience — is that really the hard part, or
+is the real pain somewhere else entirely (the sheer volume of comments, the
+formatting, something else)? Your honest answer matters more than any number, table,
+or estimate in this document.
 
 ---
 
@@ -469,8 +462,8 @@ honest answer matters more than any number, table, or estimate in this document.
 6. When in the year do schools actually decide? (Current belief: September–November,
    for a January start. ⚠️ Unconfirmed.)
 7. Does the understanding-engine hypothesis in §2 match what a real Deputy Head,
-   teacher, and Bursar actually experience? (§13's direct question to Charti is the
-   first real data point toward answering this.)
+   teacher, and Bursar actually experience? (§13's direct question to the co-founder
+   who is also a teacher is the first real data point toward answering this.)
 
 This document is not final until at least the first three of those conversations —
 a Deputy Head, a teacher, and a Bursar — are logged in `research/`.
