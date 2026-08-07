@@ -1137,19 +1137,22 @@ Every table that holds school or student data follows this pattern without excep
 
 #### Area 2 — Attendance
 
+**Corrected 7 August 2026 (repository audit):** this area previously documented `attendance_sessions` and `attendance_amendments`. The actual, live tables are named `attendance_registers` and `attendance_register_amendments`. Renamed below to match the real schema — the code is correct; the earlier version of this document was not.
+
 | Table | Purpose |
 |---|---|
-| `attendance_sessions` | One record per class per session per day: class_id, session date, period label, submitting teacher, submitted_at. |
-| `attendance_marks` | One record per student per session: student_id, session_id, status (`present`, `absent`, `late`, `excused_absent`, `excused_late`). |
-| `attendance_amendments` | Amendment trail: original mark ID, original value, new value, reason, amending user, amended_at. Never overwrites the original mark. |
+| `attendance_registers` | One record per class per session per day: class_id, session date, period label, submitting teacher, submitted_at. |
+| `attendance_marks` | One record per student per session: student_id, session_id (references `attendance_registers`), status (`present`, `absent`, `late`, `excused_absent`, `excused_late`). |
+| `attendance_register_amendments` | Amendment trail: original mark ID, original value, new value, reason, amending user, amended_at. Never overwrites the original mark. |
 
 #### Area 3 — Gradebook
+
+**Corrected 7 August 2026 (repository audit):** this area previously documented a separate `grades` table. There is no such table, and there never was meant to be one — grade fields live directly on `submissions`. This is a deliberate architecture decision ("Decision A," recorded in the header comment of `supabase/migrations/20260727120000_gradebook.sql`) that predates this document: a manually-entered mark is not a new table, it is one `assignments` row (the gradeable thing) plus one `submissions` row per student (the actual score). The report generator and the gradebook both read `submissions` directly — there is exactly one read path for "what did this student score," which is the reasoning the decision was made under. The code is correct; the earlier version of this document was not.
 
 | Table | Purpose |
 |---|---|
 | `assignments` | Title, instructions, kind, points possible, due date, class_id, term, provenance (`manual` or `google_classroom`). |
-| `submissions` | Student + assignment pairing: lifecycle state, `submission_text` (open prose answer — added as part of R6 build), `work_kind` discriminator (added as part of R6 build). **Identity field:** `student_id` is nullable. For Full School-OS schools it carries a FK to Escolent's own `students` table (enforced with a composite FK including `school_id` when populated — see NFR-SEC-05 note in §1.5). For Add-on-standalone schools there is no local student record; instead the submission carries an `lti_submission_context_id` FK to `lti_submission_contexts` (see Area 7) which holds the identity and submission text surfaced by the LTI launch. Exactly one of `student_id` or `lti_submission_context_id` MUST be non-null on any submission row. |
-| `grades` | Score, grade label, grading status, grading teacher, graded_at, version counter for concurrency control. |
+| `submissions` | The one grade-bearing table — student + assignment pairing carrying both the submission lifecycle and the mark itself. Lifecycle state; `score` (numeric) and `grade_label` (free text, for symbolic marks) as the grade fields themselves; `grade_status` (`ungraded`, `draft`, `final`); `graded_by` and `graded_at`. Concurrency control uses the row's own `updated_at` as an optimistic-concurrency token (a save's `WHERE` clause requires `updated_at` to still match the value it was read with) rather than a separate version counter column — same effect, one fewer column. Also carries `submission_text` (open prose answer — added as part of R6 build) and `work_kind` discriminator (added as part of R6 build). **Identity field:** `student_id` is nullable. For Full School-OS schools it carries a FK to Escolent's own `students` table (enforced with a composite FK including `school_id` when populated — see NFR-SEC-05 note in §1.5). For Add-on-standalone schools there is no local student record; instead the submission carries an `lti_submission_context_id` FK to `lti_submission_contexts` (see Area 7) which holds the identity and submission text surfaced by the LTI launch. Exactly one of `student_id` or `lti_submission_context_id` MUST be non-null on any submission row. |
 
 #### Area 4 — AI
 
@@ -1335,4 +1338,18 @@ This document does not itself authorise engineering work to begin on anything in
 
 ---
 
+### 17.7 Known gaps in AS-BUILT modules (repository audit, 7 August 2026)
+
+These are not build tasks and are not blockers on anything in §17.2 — each item below sits inside a module that is otherwise genuinely built and in production use. They are named here so they don't stay invisible inside an AS-BUILT label. None of these are authorised for build by this section; a priority decision from the Architect is what would move one from "known gap" to a scheduled task.
+
+| ID | Gap | Highest priority? |
+|---|---|---|
+| R3-04 | No offline queue exists for attendance register entry — a teacher who loses connectivity mid-register currently has no local-save/sync-later path. **Highest priority of the four below**: REQUIREMENTS.md §5 itself calls the attendance module's usability bar non-negotiable, and attendance sits inside the "never cut" record spine (§1.4). A silent failure here is exactly the failure mode that gets a feature quietly abandoned by teachers. | Yes |
+| R1-24 | No $10 per-migration AI cost cap is enforced anywhere in the migration code — nothing in `web/lib/import` or the import routes tracks or warns against migration AI spend before it's incurred. | No |
+| R2-19/20 | No data-export feature exists anywhere in the codebase. The "you can leave any time and take everything with you" commitment (also load-bearing for NFR-DATA-08) currently has no implementation behind it — it is a promise the product cannot yet keep if a school asked today. | No |
+| R4-10 | No CSV export exists for gradebook data — a Bursar or admin cannot currently export marks, assignment titles, or submission dates in the format R4-10 describes. | No |
+
+---
+
 *End of document — Escolent REQUIREMENTS.md v1.0 — 7 August 2026*
+*Revised 7 August 2026: §16.2 Areas 2 and 3 corrected to match the live schema (repository audit); §17.7 added to record known gaps inside AS-BUILT modules.*
