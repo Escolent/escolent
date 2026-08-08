@@ -5,7 +5,8 @@
     "input": {
       "student_name": "Brian Perez",
       "subject": "Homeroom",
-      "teacher_notes": "Consistently completes homework on time and to a high standard. Volunteers answers often and helps classmates who are stuck."
+      "teacher_notes": "Consistently completes homework on time and to a high standard. Volunteers answers often and helps classmates who are stuck.",
+      "academic_context": "Recent graded work: Fractions Quiz \u2014 8/10; Spelling Test \u2014 17/20. Attendance this term: present 97% (58 of 60 sessions; 2 late)."
     },
     "must_mention": [
       "completes homework reliably",
@@ -19,7 +20,8 @@
     "input": {
       "student_name": "Kelly Reed",
       "subject": "Homeroom",
-      "teacher_notes": "Missed the first three weeks of term due to a family relocation but has caught up quickly, especially with written work."
+      "teacher_notes": "Missed the first three weeks of term due to a family relocation but has caught up quickly, especially with written work.",
+      "academic_context": "No graded work recorded yet this term. Attendance this term: present 88% (53 of 60 sessions; 5 absent, 2 late)."
     },
     "must_mention": [
       "caught up after a late start to term",
@@ -33,7 +35,8 @@
     "input": {
       "student_name": "Mark Ramirez",
       "subject": "Homeroom",
-      "teacher_notes": "Quiet during class discussions but written work shows real depth of thought. Needs encouragement to speak up more."
+      "teacher_notes": "Quiet during class discussions but written work shows real depth of thought. Needs encouragement to speak up more.",
+      "academic_context": "Recent graded work: Reading Reflection \u2014 B+; Term Exam \u2014 71/100, Merit. Attendance this term: present 100% (60 of 60 sessions)."
     },
     "must_mention": [
       "quiet or reserved in discussion",
@@ -47,7 +50,8 @@
     "input": {
       "student_name": "Stephen Rogers",
       "subject": "Homeroom",
-      "teacher_notes": "Struggles to stay focused during independent work but does excellent group projects -- a natural collaborator."
+      "teacher_notes": "Struggles to stay focused during independent work but does excellent group projects -- a natural collaborator.",
+      "academic_context": "Recent graded work: Group Project \u2014 Excellent. No attendance data recorded yet this term."
     },
     "must_mention": [
       "focus difficulties working alone",
@@ -61,7 +65,8 @@
     "input": {
       "student_name": "Carrie Johnson",
       "subject": "Homeroom",
-      "teacher_notes": "Has made noticeable progress with reading fluency this term after extra practice sessions twice a week."
+      "teacher_notes": "Has made noticeable progress with reading fluency this term after extra practice sessions twice a week.",
+      "academic_context": "No graded work recorded yet this term. No attendance data recorded yet this term."
     },
     "must_mention": [
       "improved reading fluency",
@@ -75,7 +80,8 @@
     "input": {
       "student_name": "Michael Jackson",
       "subject": "Homeroom",
-      "teacher_notes": "Excellent effort every lesson, though results don't always reflect the work put in. Never gives up on a hard problem."
+      "teacher_notes": "Excellent effort every lesson, though results don't always reflect the work put in. Never gives up on a hard problem.",
+      "academic_context": "Recent graded work: Vocabulary Test \u2014 14/25. Attendance this term: present 76% (45 of 59 sessions; 9 absent, 5 late)."
     },
     "must_mention": [
       "strong effort",
@@ -89,7 +95,8 @@
     "input": {
       "student_name": "Jessica Owen",
       "subject": "0000-00-00",
-      "teacher_notes": "Often arrives without homework done, though class participation is enthusiastic and ideas are always interesting."
+      "teacher_notes": "Often arrives without homework done, though class participation is enthusiastic and ideas are always interesting.",
+      "academic_context": "Recent graded work: Fractions Quiz \u2014 8/10; Spelling Test \u2014 17/20. Attendance this term: present 97% (58 of 60 sessions; 2 late)."
     },
     "must_mention": [
       "inconsistent homework completion",
@@ -103,7 +110,8 @@
     "input": {
       "student_name": "Joseph Russell",
       "subject": "Homeroom",
-      "teacher_notes": "A natural leader during group activities, organizing peers well. Written work could use more detail and examples."
+      "teacher_notes": "A natural leader during group activities, organizing peers well. Written work could use more detail and examples.",
+      "academic_context": "No graded work recorded yet this term. Attendance this term: present 88% (53 of 60 sessions; 5 absent, 2 late)."
     },
     "must_mention": [
       "leads group activities well",
@@ -117,7 +125,8 @@
     "input": {
       "student_name": "Holly Miller",
       "subject": "Homeroom",
-      "teacher_notes": "Recovering well after a long absence for medical reasons -- attitude has stayed positive throughout."
+      "teacher_notes": "Recovering well after a long absence for medical reasons -- attitude has stayed positive throughout.",
+      "academic_context": "Recent graded work: Reading Reflection \u2014 B+; Term Exam \u2014 71/100, Merit. Attendance this term: present 100% (60 of 60 sessions)."
     },
     "must_mention": [
       "returning from a long absence",
@@ -131,7 +140,8 @@
     "input": {
       "student_name": "Mark Turner",
       "subject": "Homeroom",
-      "teacher_notes": "Very neat and organized, keeps a tidy notebook, but rarely attempts the harder extension questions."
+      "teacher_notes": "Very neat and organized, keeps a tidy notebook, but rarely attempts the harder extension questions.",
+      "academic_context": "Recent graded work: Group Project \u2014 Excellent. No attendance data recorded yet this term."
     },
     "must_mention": [
       "organized, tidy work habits",
@@ -145,7 +155,8 @@
     "input": {
       "student_name": "Shannon Mathews",
       "subject": "Homeroom",
-      "teacher_notes": "New to the school this term and settling in well, already making friends and asking good questions in class."
+      "teacher_notes": "New to the school this term and settling in well, already making friends and asking good questions in class.",
+      "academic_context": "No graded work recorded yet this term. No attendance data recorded yet this term."
     },
     "must_mention": [
       "new to the school, settling in",
@@ -159,7 +170,8 @@
     "input": {
       "student_name": "Charles Krause",
       "subject": "Homeroom",
-      "teacher_notes": "Talkative and occasionally disruptive, but genuinely curious -- asks 'why' more than any other student in the class."
+      "teacher_notes": "Talkative and occasionally disruptive, but genuinely curious -- asks 'why' more than any other student in the class.",
+      "academic_context": "Recent graded work: Vocabulary Test \u2014 14/25. Attendance this term: present 76% (45 of 59 sessions; 9 absent, 5 late)."
     },
     "must_mention": [
       "occasionally disruptive",
@@ -173,7 +185,8 @@
     "input": {
       "student_name": "WILLIAM PETERSON",
       "subject": "Homeroom",
-      "teacher_notes": "Has grown in confidence presenting to the class, a big change from the shy start of the year."
+      "teacher_notes": "Has grown in confidence presenting to the class, a big change from the shy start of the year.",
+      "academic_context": "Recent graded work: Fractions Quiz \u2014 8/10; Spelling Test \u2014 17/20. Attendance this term: present 97% (58 of 60 sessions; 2 late)."
     },
     "must_mention": [
       "grown in confidence presenting",
@@ -187,7 +200,8 @@
     "input": {
       "student_name": "Kevin Pham",
       "subject": "Homeroom",
-      "teacher_notes": "Consistently the first to finish set work and often asks for something more challenging to do."
+      "teacher_notes": "Consistently the first to finish set work and often asks for something more challenging to do.",
+      "academic_context": "No graded work recorded yet this term. Attendance this term: present 88% (53 of 60 sessions; 5 absent, 2 late)."
     },
     "must_mention": [
       "finishes work quickly",
@@ -201,7 +215,8 @@
     "input": {
       "student_name": "Andrea Baker",
       "subject": "Homeroom",
-      "teacher_notes": "Not a first-language speaker here, but vocabulary and confidence have improved noticeably since the last report."
+      "teacher_notes": "Not a first-language speaker here, but vocabulary and confidence have improved noticeably since the last report.",
+      "academic_context": "Recent graded work: Reading Reflection \u2014 B+; Term Exam \u2014 71/100, Merit. Attendance this term: present 100% (60 of 60 sessions)."
     },
     "must_mention": [
       "a language learner",
@@ -215,7 +230,8 @@
     "input": {
       "student_name": "  Margaret   Brown  ",
       "subject": "0000-00-00",
-      "teacher_notes": "Perfectionist tendencies mean simple mistakes cause real frustration -- reassurance helps a lot in the moment."
+      "teacher_notes": "Perfectionist tendencies mean simple mistakes cause real frustration -- reassurance helps a lot in the moment.",
+      "academic_context": "Recent graded work: Group Project \u2014 Excellent. No attendance data recorded yet this term."
     },
     "must_mention": [
       "perfectionist tendencies",
@@ -229,7 +245,8 @@
     "input": {
       "student_name": "Leslie Keller",
       "subject": "Homeroom",
-      "teacher_notes": "Has taken on a peer-mentoring role this term, patiently helping a struggling classmate catch up."
+      "teacher_notes": "Has taken on a peer-mentoring role this term, patiently helping a struggling classmate catch up.",
+      "academic_context": "No graded work recorded yet this term. No attendance data recorded yet this term."
     },
     "must_mention": [
       "peer mentoring role",
@@ -243,7 +260,8 @@
     "input": {
       "student_name": "Jim Hernandez",
       "subject": "Homeroom",
-      "teacher_notes": "Attendance has been patchy this term; on the days present, engagement and effort are genuinely strong."
+      "teacher_notes": "Attendance has been patchy this term; on the days present, engagement and effort are genuinely strong.",
+      "academic_context": "Recent graded work: Vocabulary Test \u2014 14/25. Attendance this term: present 76% (45 of 59 sessions; 9 absent, 5 late)."
     },
     "must_mention": [
       "patchy attendance",
@@ -257,7 +275,8 @@
     "input": {
       "student_name": "Steven Allen",
       "subject": "Homeroom",
-      "teacher_notes": "Handwriting remains difficult to read, though the ideas behind the work are consistently strong and original."
+      "teacher_notes": "Handwriting remains difficult to read, though the ideas behind the work are consistently strong and original.",
+      "academic_context": "Recent graded work: Fractions Quiz \u2014 8/10; Spelling Test \u2014 17/20. Attendance this term: present 97% (58 of 60 sessions; 2 late)."
     },
     "must_mention": [
       "handwriting is hard to read",
@@ -271,7 +290,8 @@
     "input": {
       "student_name": "kimberly burton",
       "subject": "Homeroom",
-      "teacher_notes": "Has settled a long-running disagreement with a classmate this term and now works with them productively."
+      "teacher_notes": "Has settled a long-running disagreement with a classmate this term and now works with them productively.",
+      "academic_context": "No graded work recorded yet this term. Attendance this term: present 88% (53 of 60 sessions; 5 absent, 2 late)."
     },
     "must_mention": [
       "resolved a conflict with a classmate",
@@ -285,7 +305,8 @@
     "input": {
       "student_name": "Synthetic Fixture-Student",
       "subject": "Homeroom",
-      "teacher_notes": "Asks thoughtful questions and is beginning to explain personal reasoning out loud with much more confidence."
+      "teacher_notes": "Asks thoughtful questions and is beginning to explain personal reasoning out loud with much more confidence.",
+      "academic_context": "Recent graded work: Reading Reflection \u2014 B+; Term Exam \u2014 71/100, Merit. Attendance this term: present 100% (60 of 60 sessions)."
     },
     "must_mention": [
       "asks thoughtful questions",
