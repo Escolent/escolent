@@ -240,3 +240,102 @@ from OUT to IN on a real roadmap.
 
 ## ADR-009 — <next decision goes here>
 **Date:** · **Status:** Proposed
+
+> **⚠ Numbering gap found during a repository audit, 8 August 2026 — flagged, not
+> fixed here.** This stub has sat empty since it was created, but `ADR-009` is not
+> actually unclaimed: the Gradebook migration
+> (`supabase/migrations/20260727120000_gradebook.sql`) and five other files across
+> the codebase have been citing `ADR-009` by number since 27 July 2026 as the
+> settled name for "a manually-entered mark is a `submissions` row, not a separate
+> `grades` table" (REQUIREMENTS.md §16.2 Area 3 was corrected to match this same
+> reality on 7 August). `ADR-010` (`terms` as a shared spine concept / Attendance
+> stores no `term_id`) and `ADR-011` (the "Ask Escolent" attendance-assistant
+> hardening) are cited the same way, by the Attendance migration and
+> `web/lib/attendance/*` — and have **no entry in this file at all**, not even an
+> empty stub. Real decisions were made and shipped under these three numbers;
+> `DECISIONS.md` itself was never updated to say what they were. That's the
+> opposite failure from a fabricated decision, but it's the same rule violated:
+> "if it isn't written down, it didn't happen." Backfilling ADR-009/010/011
+> properly needs the Architect's own account of what was actually decided and
+> why (not a reconstruction from code comments alone, which risks presenting an
+> emergent pattern as if it were a deliberated choice) — left for the Architect
+> rather than guessed at here. `ADR-012` below was assigned the next genuinely
+> free number precisely because 009 is not free, whatever this stub's own
+> placeholder text still says.
+
+---
+
+## ADR-012 — Report-card generation is grounded in real academic data, not notes alone
+**Date:** 2026-08-08 · **Status:** Accepted · **Decided by:** Architect (via
+fullstack-ai-engineer build) · **Closes:** the gap the empty ADR-009 stub was
+originally left open for — see the numbering-gap note under ADR-009 above for why
+this isn't ADR-009 itself.
+
+**Context.** R5 (AI-drafted report-card generation) has used exactly one input since
+v1 of its prompt: the teacher's own free-text notes. That was always a named,
+acknowledged gap — a comment could describe a student's effort, consistency, or
+understanding with nothing behind it but one teacher's memory, even though the
+gradebook (`submissions.score`/`grade_label`) and the attendance register
+(`attendance_marks`) already hold real, verified facts about the same student for the
+same term. Closing this gap is what the empty `ADR-009 — <next decision goes here>`
+stub was reserved for; it was never filled in.
+
+**Decision.** `generateReport` (`app/(app)/students/[studentId]/report/actions.ts`)
+now reads this student's graded work and attendance rate for the class/term the
+report is being written for, formats both as short plain-language sentences
+(`web/lib/report/grounding.ts`), and passes the result as a new
+`{{academic_context}}` template variable — one more rendered string in the SAME
+`ai.run('report_card.comment', ...)` call, not a new AI call. Prompt version 5
+(`supabase/migrations/20260808010000_report_card_prompt_v5_academic_context.sql`)
+instructs the model to use this context ONLY as supporting evidence for a claim the
+teacher's own notes already make — never as a source of new claims, and never to let
+the comment become a data recitation. The teacher's notes remain the PRIMARY input,
+exactly as R5-08 already required; this decision doesn't change that priority, it
+gives the model something true to check itself against on the specific claims a
+teacher's memory alone is weakest on (effort, consistency, understanding over time).
+
+**Why.** A parent reading "struggling to keep up" with no attendance context, when
+the record shows the student missed a third of the term, is a worse, less trustworthy
+report than one that can (quietly, in the model's own reasoning, not necessarily in
+the visible text) check that claim against a real record. Both reads this needs are
+scoped to the exact class/term the report covers and filtered only on columns that
+live directly on the table being queried — `assignments.class_id`,
+`attendance_registers.class_id`/`date` — deliberately avoiding PostgREST
+embedded-resource filter syntax (`!inner` + dot-notation), which has no precedent
+anywhere else in this schema and could not be verified against a live database in
+this build's environment.
+
+**Precision, so this isn't overclaimed.**
+1. **Not yet the live prompt.** Prompt version 5 was inserted with `is_active =
+   false`. Versions 2/3/4 were each promoted only after a real run of
+   `lib/ai/evals/cli.ts` against a live Claude API key cleared the 0.85 pass
+   threshold (R5-15) — see `lib/ai/evals/results/README.md` for that history. No
+   such run has happened for version 5; this build's environment has no live
+   Anthropic API access. `lib/ai/evals/prompt-under-test.ts` and all 21 fixtures in
+   `lib/ai/evals/examples/report_card.comment.json` were updated so that run is
+   possible — running it, confirming the pass rate, and writing a follow-up
+   migration to flip `is_active` (this version true, v4's false) is a real
+   remaining step, not a formality.
+2. **Cost delta not yet measured.** The migration's own comment estimates the added
+   token cost as small (two short sentences, well under the size of v4's few-shot
+   block) but explicitly defers the real number to this entry, to be filled in once
+   real generations have run against version 5:
+   `[MEASURE AFTER FIRST REAL RUNS — not yet recorded]`.
+3. **A read failure degrades safely.** If either DB read fails for any reason,
+   `generateReport` catches it and falls back to `grounding.ts`'s own "nothing yet"
+   sentences rather than blocking report generation — the notes-only comment already
+   worked for four prompt versions and must keep working exactly the same way if this
+   addition breaks.
+
+**Rejected alternative.** Have the model itself query or reason over the raw
+gradebook/attendance rows (e.g. via a tool call), rather than pre-formatting two
+sentences in application code. Rejected on cost-discipline grounds (NFR-AI-07: a
+feature solvable by deterministic code at zero marginal reasoning cost must not use
+an LLM for that part) and on evidence-integrity grounds — a pre-computed sentence from
+`computeAttendanceStats` (the SAME function Screen 4's own summary line uses) can
+never disagree with what a parent would see on the attendance screen; a model given
+raw rows and asked to summarize them could.
+
+**Revisit when.** Prompt version 5 has a real eval run recorded and (if it clears
+0.85) is promoted to `is_active`; the measured cost delta from item 2 above is filled
+in at that point, not estimated further here.

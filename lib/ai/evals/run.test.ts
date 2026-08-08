@@ -19,6 +19,10 @@ function makeExample(overrides: Partial<EvalExample> = {}): EvalExample {
       student_name: 'Alice Ndlovu',
       subject: 'Mathematics',
       teacher_notes: 'Great group work this term.',
+      // v5 (20260808010000_report_card_prompt_v5_academic_context.sql)
+      // requires this placeholder be filled — render.ts throws on any
+      // unfilled {{...}}, see PROMPT_UNDER_TEST's own header comment.
+      academic_context: 'No graded work recorded yet this term. No attendance data recorded yet this term.',
     },
     must_mention: ['group work'],
     max_words: 80,
@@ -182,7 +186,12 @@ describe('runEvals', () => {
         makeExample({ id: 'ex-1' }),
         makeExample({
           id: 'ex-2',
-          input: { student_name: 'Bob Smith', subject: 'Science', teacher_notes: 'Bob worked hard.' },
+          input: {
+            student_name: 'Bob Smith',
+            subject: 'Science',
+            teacher_notes: 'Bob worked hard.',
+            academic_context: 'No graded work recorded yet this term. No attendance data recorded yet this term.',
+          },
         }),
       ],
       { generate, judge },

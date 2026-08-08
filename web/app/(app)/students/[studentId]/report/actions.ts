@@ -2,9 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ai } from "@escolent/ai-gateway";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMembership, isStaffRole } from "@/lib/session";
+import { resolveCurrentTerm, type Term } from "@/lib/terms/terms";
+import { computeAttendanceStats } from "@/lib/attendance/history";
+import type { AttendanceStatus } from "@/lib/attendance/register";
+import { buildAcademicContext, type GradedWorkItem } from "@/lib/report/grounding";
 
 function reportPath(studentId: string): string {
   return `/students/${studentId}/report`;
@@ -17,6 +22,124 @@ function reportPath(studentId: string): string {
 // honest trade-off rather than added client-side history-stripping logic.
 function reportPathWithFlash(studentId: string, classId: string, flash: string): string {
   return `${reportPath(studentId)}?classId=${classId}&flash=${flash}`;
+}
+
+// Closes ADR-009's original gap (DECISIONS.md ADR-012) — real, structured context
+// for the SAME ai.run('report_card.comment', ...) call, not a new AI call. Two
+// separate reads, both filtered on columns that live directly on the table being
+// queried (never on a joined table's column) — the same "boring, proven" shape
+// fetchEnrolledStudents (attendance/actions.ts) already uses elsewhere in this
+// codebase, deliberately avoiding PostgREST embedded-resource filter syntax that has
+// no precedent anywhere else in this schema.
+//
+// Both reads are scoped to the SAME class the report is being written for (not the
+// student's whole school record) — a report is always "this subject, this term",
+// and Attendance's own registers are per-class, so this keeps grades and attendance
+// describing the identical slice of the student's work.
+async function fetchAcademicContext(
+  supabase: SupabaseClient,
+  schoolId: string,
+  classId: string,
+  studentId: string,
+): Promise<string> {
+  const { data: termRows } = await supabase
+    .from("terms")
+    .select("id, name, starts_on, ends_on, sort_order")
+    .eq("school_id", schoolId)
+    .is("deleted_at", null)
+    .returns<Term[]>();
+  const currentTerm = resolveCurrentTerm(termRows ?? [], new Date());
+
+  // --- Graded work: assignments for this class, then this student's graded
+  // submissions against them — two base-table-filtered queries rather than
+  // one embedded-join query, see header comment above. ---
+  let assignmentsQuery = supabase
+    .from("assignments")
+    .select("id, title, points_possible, due_at")
+    .eq("school_id", schoolId)
+    .eq("class_id", classId)
+    .is("deleted_at", null);
+  if (currentTerm) {
+    // Assignments with no term_id yet (not lazily resolved — see the
+    // gradebook migration's own comment on this column) are intentionally
+    // excluded here rather than guessed into the current term.
+    assignmentsQuery = assignmentsQuery.eq("term_id", currentTerm.id);
+  }
+  const { data: assignmentRows } = await assignmentsQuery.returns<
+    { id: string; title: string; points_possible: number | null; due_at: string | null }[]
+  >();
+  const assignmentsById = new Map((assignmentRows ?? []).map((a) => [a.id, a]));
+
+  let gradedWork: GradedWorkItem[] = [];
+  const assignmentIds = [...assignmentsById.keys()];
+  if (assignmentIds.length > 0) {
+    const { data: submissionRows } = await supabase
+      .from("submissions")
+      .select("assignment_id, score, grade_label")
+      .eq("school_id", schoolId)
+      .eq("student_id", studentId)
+      .in("assignment_id", assignmentIds)
+      .in("grade_status", ["draft", "final"])
+      .is("deleted_at", null)
+      .returns<{ assignment_id: string; score: number | null; grade_label: string | null }[]>();
+
+    interface GradedSubmissionWithDueDate {
+      item: GradedWorkItem;
+      dueAt: string | null;
+    }
+
+    gradedWork = (submissionRows ?? [])
+      .map((s): GradedSubmissionWithDueDate | null => {
+        const assignment = assignmentsById.get(s.assignment_id);
+        if (!assignment) return null;
+        return {
+          item: {
+            assignmentTitle: assignment.title,
+            score: s.score,
+            pointsPossible: assignment.points_possible,
+            gradeLabel: s.grade_label,
+          },
+          dueAt: assignment.due_at,
+        };
+      })
+      .filter((row): row is GradedSubmissionWithDueDate => row !== null)
+      // Most recent first — a report comment cares about how a student is
+      // doing NOW more than a full-term archive; bounded to keep the
+      // prompt's cost delta small (per this version's own migration
+      // comment).
+      .sort((a, b) => (b.dueAt ?? "").localeCompare(a.dueAt ?? ""))
+      .slice(0, 8)
+      .map((row) => row.item);
+  }
+
+  // --- Attendance: this class's registers within the term's date range,
+  // then this student's marks against them. ---
+  let registersQuery = supabase
+    .from("attendance_registers")
+    .select("id")
+    .eq("school_id", schoolId)
+    .eq("class_id", classId)
+    .is("deleted_at", null);
+  if (currentTerm) {
+    registersQuery = registersQuery.gte("date", currentTerm.starts_on).lte("date", currentTerm.ends_on);
+  }
+  const { data: registerRows } = await registersQuery.returns<{ id: string }[]>();
+  const registerIds = (registerRows ?? []).map((r) => r.id);
+
+  let statuses: AttendanceStatus[] = [];
+  if (registerIds.length > 0) {
+    const { data: markRows } = await supabase
+      .from("attendance_marks")
+      .select("status")
+      .eq("school_id", schoolId)
+      .eq("student_id", studentId)
+      .in("register_id", registerIds)
+      .is("deleted_at", null)
+      .returns<{ status: AttendanceStatus }[]>();
+    statuses = (markRows ?? []).map((m) => m.status);
+  }
+
+  return buildAcademicContext({ gradedWork, attendance: computeAttendanceStats(statuses) });
 }
 
 // The flagship call (plan §5). `ctx.supabase` is THIS request's own
@@ -84,9 +207,20 @@ export async function generateReport(formData: FormData): Promise<void> {
   const studentName = `${student.first_name} ${student.last_name}`;
   const subject = enrolment.classes?.subject || enrolment.classes?.name || "General";
 
+  // Read-only, best-effort: a failure here must never block report generation
+  // (the notes-only comment is still fully valid, exactly as every prior prompt
+  // version already worked) — it degrades to grounding.ts's own "nothing yet"
+  // sentences on any read error, never throws into generateReport's caller.
+  let academicContext: string;
+  try {
+    academicContext = await fetchAcademicContext(supabase, membership.schoolId, classId, studentId);
+  } catch {
+    academicContext = "No graded work recorded yet this term. No attendance data recorded yet this term.";
+  }
+
   await ai.run(
     "report_card.comment",
-    { student_name: studentName, subject, teacher_notes: teacherNotes },
+    { student_name: studentName, subject, teacher_notes: teacherNotes, academic_context: academicContext },
     {
       supabase,
       schoolId: membership.schoolId,
