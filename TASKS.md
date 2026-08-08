@@ -33,7 +33,7 @@ a spec stating what is OUT of scope; design covering all four UI states; tests o
 | 0 | Schema prerequisites | T-00 to T-02 | None — starts first |
 | 1 | Core generation + evidence integrity + ai_content creation | T-03 to T-08 | Slice 0 complete |
 | 2 | Caching and staleness | T-09 to T-11 | Slice 1 complete |
-| 3 | Approval gate + teacher UI | T-12 to T-16 | Slice 1 complete (parallel with Slice 2) |
+| 3 | Approval gate + teacher UI | T-12 to T-16, T-23, T-24 | Slice 1 complete (parallel with Slice 2) — **T-23/T-24 are the exception: independent of every other task in this document, ✅ already built** |
 | 4 | Evaluation harness | T-17 to T-19 | Slice 1 complete (parallel with Slices 2–3) |
 | 5 | Cost tracking and AI gateway integration | T-19 to T-20 | Slice 0 complete (parallel with Slice 1) |
 | 6 | LTI spike (time-boxed) | T-22 | Independent — run in parallel with Slices 1–5 |
@@ -503,6 +503,36 @@ Components:
 
 ---
 
+### T-23: Build tier-gating for Understanding Engine access
+
+**Status:** ✅ Built (8 August 2026, ahead of Slice 0 — pre-work per the Architect's own sequencing, not out of order)
+**Requirement refs:** REQUIREMENTS.md §1.3 tier/feature map (Understanding Engine: Add-on and above, not Free)
+**Design refs:** UE-09 (trigger condition)
+
+**What was built:**
+- `supabase/migrations/20260808020000_add_school_tier.sql` — adds `schools.tier` (`free` | `add_on` | `full_school_os` | `enterprise`), defaulting to `full_school_os` so this addition changes the observable behaviour of zero currently-shipped features for zero existing schools (see the migration's own comment for the full reasoning — this is the FIRST tier concept anywhere in the schema).
+- `web/lib/billing/tier.ts` — `hasUnderstandingEngineAccess` (pure), `resolveSchoolTier` (DB read, fails closed to `free` on any error/missing row/unrecognised value), `requireUnderstandingEngineAccess` (the one function a real call site calls). 12 unit tests.
+
+**Honest scope note:** this is a narrow gate for Understanding Engine specifically, not a general entitlements system — no other feature (SIS/attendance/gradebook/report cards) checks `schools.tier` or ever will as part of this task. There is also no signup/billing flow anywhere in this codebase that lets a school actually choose or pay for a tier yet — `tier` can only be set today by direct DB access (an admin/support action, or a future billing flow not yet built).
+
+**Definition of Done:** migration applies (RLS unaffected — existing `schools` policies already cover the new column, see migration comment); `hasUnderstandingEngineAccess` returns `false` for `free`, `true` for `add_on`/`full_school_os`/`enterprise`; `resolveSchoolTier` fails closed to `free` on read error, missing row, or unrecognised stored value; typecheck/lint/test/build clean on both `web` and `lib/ai`. ✅ All confirmed.
+
+---
+
+### T-24: Build UE-09 (Free-tier upgrade wall) and wire the gate end to end
+
+**Status:** ✅ Built (8 August 2026)
+**Requirement refs:** REQUIREMENTS.md §1.3
+**Design refs:** UE-09 (full spec — the wall, two pricing cards, no partial demo, no in-app purchase flow)
+
+**What was built:**
+- `web/components/billing/understanding-engine-upgrade-wall.tsx` — DESIGN.md §4.8's spec built verbatim: "This feature needs a subscription" heading, the Add-on/Full School-OS pricing cards (`CARD_STATIC`, matching the design system), a `mailto:` "Contact us about a subscription" link (no in-app purchase flow), and a `router.back()` "Go back" action (never a hardcoded dead end).
+- `web/app/(app)/understanding-engine/page.tsx` — calls `requireUnderstandingEngineAccess`, renders the wall when `allowed: false`. **Not a general Understanding Engine landing page** — R6 has no other routes yet (Slice 0 hasn't started), so an entitled school sees an honest "hasn't been built yet" state, never fabricated content. Deliberately not linked from the sidebar nav yet (a nav entry pointing at nothing to show would be a false affordance for every school today, any tier) — the route existing and being directly reachable is what this task asked for; advertising it is a separate, later decision that belongs with Understanding Engine's actual launch.
+
+**Definition of Done:** wall renders all of DESIGN.md §4.8's required elements; entitled vs. not-entitled paths both verified via `/understanding-engine`'s own logic (covered indirectly through `tier.ts`'s test suite — no dedicated page-level test exists, matching this codebase's convention of not unit-testing plain Server Component pages); typecheck/lint/test/build clean. ✅ All confirmed. **Not yet done:** a real UE-01 route to actually redirect *to* this wall from — T-14 (or whichever task builds the first real Understanding Engine surface) should call the same `requireUnderstandingEngineAccess` this page calls, rather than duplicating the check.
+
+---
+
 ## Slice 4 — Evaluation harness
 
 These tasks can be built in parallel with Slices 2–3 once Slice 1 is complete. T-17 (inter-rater agreement) is the go/no-go gate for the Understanding Engine — if κ < 0.60, the engine's core-service work halts.
@@ -689,6 +719,8 @@ Slice 0 (T-00 → T-02)              [schema prerequisites — start here]
     └── Slice 5 (T-19 → T-20)      [cost tracking — parallel with Slice 1]
 
 Slice 6 (T-22)   [LTI spike — fully independent, start any time]
+
+T-23 → T-24 (tier gate + UE-09)   [fully independent of every slice above — ✅ already built, 8 August 2026]
 ```
 
 T-17 is the go/no-go gate for the entire Understanding Engine. If κ < 0.60, all work after T-17 halts and the premise is re-evaluated — not pushed through.
@@ -712,4 +744,5 @@ Before the Understanding Engine ships to any real school, the staff-reviewer rol
 ---
 
 *End of document — Escolent TASKS.md v1.0 — 7 August 2026*
+*Revised 8 August 2026: T-23/T-24 (tier gate + UE-09) added to Slice 3 and built ahead of Slice 0, as pre-work — see each task's own entry.*
 *Understanding Engine: Slices 0–5 authorised. LTI (Slice 6): spike only, implementation pending spike result.*

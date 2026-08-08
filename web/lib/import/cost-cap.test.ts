@@ -43,19 +43,27 @@ describe("checkMigrationCostCap — pure decision logic", () => {
 });
 
 describe("getImportBatchAiSpend — DB read", () => {
+  // Cast through `unknown` — see cost-cap.ts's own comment on why
+  // CostCapQueryClient is the real (untyped) SupabaseClient rather than a
+  // narrow structural interface: that shape hit a real TS2589 comparing
+  // against the SDK's generic query-builder chain. This fake only ever
+  // needs to satisfy getImportBatchAiSpend's actual runtime call shape
+  // (.from().select().eq().eq().returns()), not the full SDK surface.
   function fakeClient(rows: { cost_usd: number | null }[] | null, errorMessage?: string): CostCapQueryClient {
     return {
       from: () => ({
         select: () => ({
           eq: () => ({
-            eq: async () => ({
-              data: rows,
-              error: errorMessage ? { message: errorMessage } : null,
+            eq: () => ({
+              returns: async () => ({
+                data: rows,
+                error: errorMessage ? { message: errorMessage } : null,
+              }),
             }),
           }),
         }),
       }),
-    };
+    } as unknown as CostCapQueryClient;
   }
 
   it("sums cost_usd across all matching rows", async () => {

@@ -25,6 +25,7 @@
 // (summing what a batch has already spent) is a separate, thin function
 // below, kept out of the pure core for the same testability reason every
 // other file in this directory keeps I/O out of its rule engine.
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** REQUIREMENTS.md R1-24's number, named once so it's never a silent magic
  * literal at more than one call site. */
@@ -74,23 +75,19 @@ export function checkMigrationCostCap(
 }
 
 /**
- * Minimal shape this module needs from a Supabase client — kept this narrow
- * (rather than importing the real SupabaseClient type) so this file's tests
- * can pass a trivial fake without pulling in @supabase/supabase-js, matching
- * the dependency-light posture of the rest of lib/import/.
+ * Untyped `SupabaseClient` (@supabase/supabase-js) — same pragmatic choice
+ * as lib/ai/contract.ts's own AiRunContext.supabase and
+ * lib/billing/tier.ts's TierQueryClient. A hand-rolled narrow structural
+ * interface was tried here first and confirmed (by probing a real client
+ * against it) to hit TS2589 ("type instantiation excessively deep")
+ * comparing a custom object-literal shape against the SDK's real, heavily-
+ * overloaded `.from().select().eq().eq()` generic chain — a known rough
+ * edge of @supabase/supabase-js's types, not a defect in the narrow shape
+ * itself. This would only have surfaced the moment a real caller wired this
+ * function to a real client, so it's fixed now rather than left as a latent
+ * landmine for whoever adds the first real AI call site this module gates.
  */
-export interface CostCapQueryClient {
-  from(table: "ai_generations"): {
-    select(columns: string): {
-      eq(column: string, value: string): {
-        eq(column: string, value: string): Promise<{
-          data: { cost_usd: number | null }[] | null;
-          error: { message: string } | null;
-        }>;
-      };
-    };
-  };
-}
+export type CostCapQueryClient = SupabaseClient;
 
 /**
  * Sums this batch's AI spend so far. Reads `ai_generations` filtered on
@@ -119,7 +116,8 @@ export async function getImportBatchAiSpend(
     .from("ai_generations")
     .select("cost_usd")
     .eq("school_id", schoolId)
-    .eq("task", "import.column_mapping");
+    .eq("task", "import.column_mapping")
+    .returns<{ cost_usd: number | null }[]>();
 
   if (error) {
     throw new Error(`Could not read this migration's AI spend so far: ${error.message}`);
