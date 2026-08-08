@@ -13,15 +13,43 @@
 // AI-approved single mark (Approve on a "mark" proposal), which DOES write
 // immediately — that is the explicit point of the approval gate, not a
 // contradiction of §2d's "no passive autosave" rule.
-import { useActionState, useState } from "react";
+//
+// R3-04 offline handling: when the device has no connection at submit time,
+// this form does NOT attempt the Server Action at all (that would just hang
+// or throw a raw fetch failure into the nearest error boundary — see
+// offline-queue.ts's header for why). Instead it queues the exact submit
+// payload in localStorage (lib/attendance/offline-queue.ts, kept DOM-free
+// and unit-tested there) and shows the "saved offline, will sync" notice
+// R3-04 requires verbatim — never a failure message. A `online` listener
+// (plus a check on mount, for "was already offline when this page loaded")
+// replays the queued payload through the SAME submitAttendanceRegister
+// Server Action a live click would use, the moment connectivity returns.
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { StatusSelect } from "@/components/ui/status-select";
 import { AskEscolentBar } from "@/components/attendance/ask-escolent-bar";
 import { BUTTON_PRIMARY, INPUT_BASE } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 import { buildDefaultMarks, summarizeRegister, type AttendanceStatus } from "@/lib/attendance/register";
+import {
+  clearQueuedSubmission,
+  loadQueuedSubmission,
+  queuedSubmissionToFormData,
+  saveQueuedSubmission,
+  type QueuedRegisterSubmission,
+} from "@/lib/attendance/offline-queue";
 import { approveMarkProposal, approveSubmitProposal, askAttendanceAssistant, submitAttendanceRegister } from "../actions";
 import { initialSubmitRegisterState } from "../state";
+
+type OfflineSyncStatus = "idle" | "queued" | "syncing" | "synced" | "sync-failed";
+
+interface OfflineSyncState {
+  status: OfflineSyncStatus;
+  message: string | null;
+}
+
+const OFFLINE_SYNC_IDLE: OfflineSyncState = { status: "idle", message: null };
 
 interface StudentRow {
   id: string;
@@ -57,6 +85,7 @@ export function RegisterForm({
   submittedAt: string | null;
 }) {
   const [state, formAction, isPending] = useActionState(submitAttendanceRegister, initialSubmitRegisterState);
+  const router = useRouter();
 
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(() => {
     const base = buildDefaultMarks(students.map((s) => s.id));
@@ -69,8 +98,117 @@ export function RegisterForm({
     return base;
   });
 
+  // R3-04 offline state. Separate from `state` (useActionState's own
+  // success/error pair) on purpose: `state` only ever changes as a result
+  // of the form's native action actually running, which a queued-offline
+  // submit deliberately never triggers (see the onSubmit handler below) —
+  // reusing `state` for the offline case would mean either faking a
+  // useActionState transition or losing the real action's own error
+  // reporting. Two independent pieces of status, rendered as at most one
+  // visible Alert (offlineSync takes priority when it's non-idle), is
+  // simpler than merging them into one shape that has to represent both.
+  const [offlineSync, setOfflineSync] = useState<OfflineSyncState>(OFFLINE_SYNC_IDLE);
+  const syncInFlightRef = useRef(false);
+
   const isAmend = registerStatus === "submitted";
   const summary = summarizeRegister(students.map((s) => statuses[s.id] ?? "present"));
+
+  // Attempts to replay a queued offline submission through the SAME
+  // Server Action a live click uses. Guarded by syncInFlightRef against
+  // overlapping calls (React StrictMode's double-effect-invocation in dev,
+  // plus the mount check and the 'online' listener both being able to fire
+  // close together on a real reconnect).
+  async function trySyncQueuedSubmission() {
+    if (syncInFlightRef.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
+    const queued: QueuedRegisterSubmission | null = loadQueuedSubmission(window.localStorage, classId, dateIso);
+    if (!queued) return;
+
+    syncInFlightRef.current = true;
+    setOfflineSync({ status: "syncing", message: "Syncing your offline register…" });
+    try {
+      const result = await submitAttendanceRegister(initialSubmitRegisterState, queuedSubmissionToFormData(queued));
+      if (result.status === "success") {
+        clearQueuedSubmission(window.localStorage, classId, dateIso);
+        setOfflineSync({ status: "synced", message: result.message ?? "Synced." });
+        // Pulls fresh existingMarks/registerStatus/submittedAt from the
+        // server so the screen reflects what was just synced — the queued
+        // submission was built from THIS component's own state, so nothing
+        // visually changes except the "submitted"/amend banner and the
+        // offline notice itself.
+        router.refresh();
+      } else {
+        // Left queued on purpose — the next reconnect (or next mount) gets
+        // another attempt. R3-04 governs the offline->reconnect path, not
+        // every possible sync failure reason, so this stays a gentle,
+        // retry-eligible notice rather than a dead end.
+        setOfflineSync({
+          status: "sync-failed",
+          message: "Couldn't sync your offline register yet — we'll keep trying when you're back online.",
+        });
+      }
+    } catch {
+      setOfflineSync({
+        status: "sync-failed",
+        message: "Couldn't sync your offline register yet — we'll keep trying when you're back online.",
+      });
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }
+
+  useEffect(() => {
+    // Covers "this page loaded with something already queued from an
+    // earlier offline attempt" — whether that's because connectivity
+    // returned while the tab was closed, or the tab has been open the
+    // whole time and just now came back online (the 'online' listener
+    // below covers that second case too; this call is a no-op if nothing
+    // is queued or the device is still offline). Deferred a microtask past
+    // the effect's own synchronous body (react-hooks/set-state-in-effect) —
+    // trySyncQueuedSubmission's first branch can set state before its own
+    // first `await`, which the lint rule (correctly) treats as "setState
+    // synchronously within an effect" if called directly here.
+    queueMicrotask(() => void trySyncQueuedSubmission());
+
+    function handleOnline() {
+      void trySyncQueuedSubmission();
+    }
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trySyncQueuedSubmission closes over classId/dateIso, both stable for this component's lifetime (a navigation to a different class/date remounts this component with new props, it doesn't re-render in place).
+  }, [classId, dateIso]);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      e.preventDefault();
+      const submission: QueuedRegisterSubmission = {
+        classId,
+        dateIso,
+        marks: students.map((s) => ({
+          studentId: s.id,
+          status: statuses[s.id] ?? "present",
+          note: notes[s.id] ?? "",
+        })),
+        queuedAtIso: new Date().toISOString(),
+      };
+      const saved = saveQueuedSubmission(window.localStorage, submission);
+      setOfflineSync(
+        saved
+          ? { status: "queued", message: "Saved offline — will sync automatically when you're back online." }
+          // Exceedingly rare (localStorage itself unavailable/full) — still
+          // not the raw failure message R3-04 rules out; the marks are
+          // still on screen and nothing was lost, same promise as every
+          // other error state in this form.
+          : { status: "sync-failed", message: "Couldn't save offline right now — your marks are still on screen. Try submitting again once you're reconnected." },
+      );
+    } else if (offlineSync.status !== "idle") {
+      // A normal online submit after an earlier offline/sync notice was
+      // showing — let the real action's own state (below) take over as the
+      // single source of truth again rather than leaving a stale notice up.
+      setOfflineSync(OFFLINE_SYNC_IDLE);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,7 +245,7 @@ export function RegisterForm({
         </p>
       )}
 
-      <form action={formAction} className="flex flex-col gap-4">
+      <form action={formAction} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <input type="hidden" name="class_id" value={classId} />
         <input type="hidden" name="date" value={dateIso} />
         <input type="hidden" name="student_ids" value={students.map((s) => s.id).join(",")} />
@@ -118,8 +256,16 @@ export function RegisterForm({
           </span>
         </div>
 
-        {state.status !== "idle" && state.message && (
-          <Alert variant={state.status === "success" ? "success" : "error"}>{state.message}</Alert>
+        {/* offlineSync takes priority over the action's own state — see the
+            state declaration above for why the two are kept separate rather
+            than merged. aria-live so a screen reader announces "saved
+            offline" the same way it would announce a normal success/error
+            Alert. */}
+        {offlineSync.status !== "idle" && offlineSync.message ? (
+          <Alert variant={offlineSync.status === "sync-failed" ? "warning" : "notice"}>{offlineSync.message}</Alert>
+        ) : (
+          state.status !== "idle" &&
+          state.message && <Alert variant={state.status === "success" ? "success" : "error"}>{state.message}</Alert>
         )}
 
         <div className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-surface">
